@@ -27,6 +27,12 @@ it('lists who wrote an annotation or a reply once', () => {
     expect(peopleIn([note({ author: 'user:1', replies }), note({})])).toEqual(['user:1', 'user:2']);
 });
 
+it('finds the words of the document that a comment is about', () => {
+    const match = matcherOf({ text: 'thirty', people: ['user:1'] });
+    expect(match(note({ author: 'user:1', quote: 'within Thirty days', text: 'Why?' }))).toBe(true);
+    expect(match(note({ author: 'user:2', quote: 'within thirty days' }))).toBe(false);
+});
+
 it('finds the name that the file of an imported annotation gives', () => {
     const imported = note({ text: 'Why?', importedFrom: { author: 'José Álvarez' } });
     expect(matcherOf({ text: ' alvarez ', people: [] })(imported)).toBe(true);

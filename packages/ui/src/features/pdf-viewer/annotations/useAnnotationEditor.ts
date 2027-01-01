@@ -32,7 +32,7 @@ import {
     twoPointToolOf,
     wholePage,
 } from './geometry.js';
-import { nearestText, textRectsIn, wordsBetween, wordTextAt } from './pageText.js';
+import { nearestText, textIn, textRectsIn, wordsBetween, wordTextAt } from './pageText.js';
 import type {
     PdfAnnotation,
     PdfAnnotationDrawing,
@@ -53,6 +53,9 @@ export const ANNOTATION_COLORS = {
     blue: '#339af0',
     red: '#e03131',
 } as const;
+
+/** Of the words that a mark keeps, in characters. */
+const MAX_QUOTE_LENGTH = 1000;
 
 export const DEFAULT_COLORS: Record<PdfAnnotationShape['type'], string> = {
     highlight: ANNOTATION_COLORS.yellow,
@@ -335,7 +338,8 @@ export function useAnnotationEditor(
         // A mark does not replace what is moved, unless it is of the same type.
         if (moving && (!isMarkTool(type) || moving.shape.type === type)) {
             stop();
-            void change(moving, { page: drawing.page, shape: drawing.shape });
+            const { page, shape, quote } = drawing;
+            void change(moving, quote ? { page, shape, quote } : { page, shape });
         } else if (isTextTool(type)) {
             stop();
             setDraft(drawing);
@@ -354,11 +358,11 @@ export function useAnnotationEditor(
         reason: newReason.trim() || undefined,
     });
 
-    const placeShape = (page: number, shape: PdfAnnotationShape) =>
+    const placeShape = (page: number, shape: PdfAnnotationShape, quote?: string) =>
         place(
             isRedactionTool(shape.type)
                 ? newRedaction(page, shape)
-                : { page, shape, color: DEFAULT_COLORS[shape.type] },
+                : { page, shape, color: DEFAULT_COLORS[shape.type], ...(quote ? { quote } : {}) },
         );
 
     /** Saves what is drawn so far, if it is something. */
@@ -407,7 +411,8 @@ export function useAnnotationEditor(
                 uprightRotation,
             }),
         );
-        placeShape(page, { type, quads: quadsOf(displayed, shown.turned) });
+        const quote = textIn(range, part.textLayer).slice(0, MAX_QUOTE_LENGTH).trim();
+        placeShape(page, { type, quads: quadsOf(displayed, shown.turned) }, quote);
         document.getSelection()?.removeAllRanges();
         return true;
     };

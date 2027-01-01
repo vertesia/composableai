@@ -39,6 +39,25 @@ export function textRectsIn(range: Range, textLayer: Element): { rect: DOMRect; 
     });
 }
 
+/** The text of the part of a range that is on a page, on one line. */
+export function textIn(range: Range, textLayer: Element): string {
+    const walker = document.createTreeWalker(textLayer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let text = '';
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!range.intersectsNode(node)) continue;
+        if (node instanceof Text) {
+            const start = node === range.startContainer ? range.startOffset : 0;
+            const end = node === range.endContainer ? range.endOffset : node.length;
+            text += node.data.slice(start, end);
+        } else if (node.nodeName === 'BR') {
+            // The end of a line.
+            text += ' ';
+        }
+    }
+    return text.replace(/\s+/g, ' ').trim();
+}
+
 function distanceTo({ left, top, right, bottom }: DOMRect, x: number, y: number): number {
     return Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
 }

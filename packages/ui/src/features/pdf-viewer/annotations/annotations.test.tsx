@@ -166,6 +166,24 @@ describe('the annotations of a PDF', () => {
         expect(annotations.onEditingChange).toHaveBeenLastCalledWith(false);
     });
 
+    it('shows the words that a comment is about, and that someone changed it', async () => {
+        const quote = 'within thirty days';
+        const author = 'agent:a:p:1:user:1';
+        const { user } = setup({
+            items: [
+                { ...items[0], id: 'by-agent', text: 'Too short', author, quote, isEdited: true },
+                ...items.slice(0, 3),
+            ],
+        });
+        const cards = within(await openList(user)).getAllByRole('listitem');
+        const cardOf = (text: string) => cards.find((card) => card.textContent?.includes(text)) as HTMLElement;
+        const [card, other] = [cardOf('Too short'), cardOf('Why this price?')];
+        expect(within(card).getByRole('blockquote').textContent).toBe(quote);
+        expect(within(card).getByText('Edited')).toBeTruthy();
+        expect(within(other).queryByRole('blockquote')).toBeNull();
+        expect(within(other).queryByText('Edited')).toBeNull();
+    });
+
     it('draws a rectangle by dragging', async () => {
         const { user, annotations } = setup();
         await user.click(tool('Rectangle'));

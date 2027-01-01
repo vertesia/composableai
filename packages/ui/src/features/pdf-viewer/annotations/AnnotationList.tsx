@@ -277,7 +277,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     const { formatDateTime } = useLocaleFormat();
     const { id, page, shape, text, mentions, author, updatedAt, importedFrom, isOnEarlierFile, canEdit, canDelete } =
         annotation;
-    const { replies = [], isResolved = false, resolvedBy, resolvedAt, canReply, isDraft = false } = annotation;
+    const { quote, replies = [], isResolved = false, resolvedBy, resolvedAt, canReply, isDraft = false } = annotation;
     const isSelected = editor.selectedId === id;
     const isEdited = editor.editedId === id;
     const itemRef = useRef<HTMLLIElement>(null);
@@ -389,7 +389,17 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                     )}
                 </div>
             </div>
-            <Byline author={author} time={updatedAt} importedFrom={importedFrom} />
+            <Byline author={author} time={updatedAt} importedFrom={importedFrom}>
+                {annotation.isEdited && <span>{t('pdf.edited')}</span>}
+            </Byline>
+            {quote && (
+                <blockquote
+                    dir="auto"
+                    className="line-clamp-3 border-s-2 border-border ps-2 text-xs text-muted wrap-anywhere"
+                >
+                    {quote}
+                </blockquote>
+            )}
             {isEdited ? (
                 <AnnotationForm
                     shape={shape}

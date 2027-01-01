@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { nearestText, textRectsIn, wordsBetween } from './pageText.js';
+import { nearestText, textIn, textRectsIn, wordsBetween } from './pageText.js';
 
 /** A layer of text whose spans are lines, 20 high, 10 for each character. */
 function textLayer(...lines: string[]) {
@@ -44,6 +44,16 @@ describe('the text of a page', () => {
         expect(textRectsIn(range, layer)).toHaveLength(2);
         expect(read).toEqual(['first line', 'and']);
         expect(textRectsIn(range, other.layer)).toEqual([]);
+    });
+
+    it('reads the selected text on one line', () => {
+        const { layer, nodes } = textLayer('The first line', 'and the  second', ', joined', 'Not selected');
+        nodes[0].parentElement?.after(document.createElement('br'));
+        const range = document.createRange();
+        range.setStart(nodes[0], 4);
+        range.setEnd(nodes[2], 8);
+        expect(textIn(range, layer)).toBe('first line and the second, joined');
+        expect(textIn(range, textLayer('Another page').layer)).toBe('');
     });
 
     it('tells how to turn the page to read each part of the text', () => {
