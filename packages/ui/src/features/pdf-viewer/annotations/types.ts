@@ -41,6 +41,8 @@ export interface PdfAnnotationDrawing {
     /** As `#rrggbb`. */
     color?: string;
     text?: string;
+    /** The words of the document that it is about, at most 1000 characters. */
+    quote?: string;
     /** The people that the text mentions. */
     mentions?: PdfAnnotationMention[];
     /** Only its author sees it, until they publish it. */
@@ -109,6 +111,8 @@ export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
     /** The ref of its author, as `user:<id>`. */
     author?: string;
     updatedAt?: string;
+    /** Whether someone else than `author` changed it, as a person does with what an agent wrote for them. */
+    isEdited?: boolean;
     /** Present when `author` brought it here from a file. */
     importedFrom?: PdfAnnotationOrigin;
     /** It was made on a file that the document no longer has: it is listed and not drawn, as its place may be wrong. */

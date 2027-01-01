@@ -31,10 +31,10 @@ interface Comment {
 }
 
 /** What people wrote in an annotation or a mark, each with its author. */
-function commentsOf({ text, reason, author, importedFrom, redaction, replies = [] }: PdfAnnotation): Comment[] {
+function commentsOf({ text, quote, reason, author, importedFrom, redaction, replies = [] }: PdfAnnotation): Comment[] {
     const { level, term } = redaction?.foundBy ?? {};
     return [
-        { author: level ? AI : author && authorOf(author), texts: [text, reason, term, importedFrom?.author] },
+        { author: level ? AI : author && authorOf(author), texts: [text, quote, reason, term, importedFrom?.author] },
         ...replies.map((reply) => ({
             author: reply.author && authorOf(reply.author),
             texts: [reply.text, reply.importedFrom?.author],
