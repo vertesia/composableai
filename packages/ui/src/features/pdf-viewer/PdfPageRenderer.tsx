@@ -67,8 +67,21 @@ function IsolatedPage(props: ComponentProps<typeof Page>) {
             }
         }
     }, [prefix]);
+    // pdf.js measures the text with the fonts of the language that the PDF declares, and stretches it to the width that
+    // it has on the page. With the fonts of another language, `serif` for instance is narrower or wider, and a selection
+    // does not end where the text does. Not `lang`, which is the language that screen readers speak.
+    const setMeasuredFonts = useCallback(({ lang }: { lang: string | null }) => {
+        const layer = page.current?.querySelector<HTMLElement>('.textLayer');
+        layer?.style.setProperty('-webkit-locale', lang ? JSON.stringify(lang) : 'auto');
+    }, []);
     return (
-        <Page {...props} inputRef={page} onGetStructTreeSuccess={isolateIds} onRenderTextLayerSuccess={isolateIds} />
+        <Page
+            {...props}
+            inputRef={page}
+            onGetStructTreeSuccess={isolateIds}
+            onGetTextSuccess={setMeasuredFonts}
+            onRenderTextLayerSuccess={isolateIds}
+        />
     );
 }
 
