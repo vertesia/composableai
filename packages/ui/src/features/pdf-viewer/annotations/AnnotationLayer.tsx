@@ -173,6 +173,7 @@ const REDACTION_LOOKS = {
     proposed: { fill: DEFAULT_COLORS['redact-area'], fillOpacity: 0.12, stroke: DEFAULT_COLORS['redact-area'] },
     accepted: { fill: '#000', fillOpacity: 0.3, stroke: '#000' },
     rejected: { fill: 'none', stroke: '#6b7280', strokeDasharray: '3 3' },
+    withdrawn: { fill: 'none', stroke: '#6b7280', strokeDasharray: '1 3' },
 } as const;
 
 function Shape({

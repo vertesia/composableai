@@ -184,6 +184,8 @@ export function useAnnotationEditor(
     const [addsDrafts, setAddsDrafts] = useState(false);
     /** Whether the list shows the redaction marks, or the annotations. */
     const [listsRedactions, setListsRedactions] = useState(false);
+    /** The redaction marks that the user rejected, until they ask an agent about them. */
+    const [rejectedIds, setRejectedIds] = useState<readonly string[]>([]);
     /** The reason that new redaction marks get. */
     const [newReason, setNewReason] = useState('');
     /** Read out by screen readers, also when it is the same text again. */
@@ -617,6 +619,8 @@ export function useAnnotationEditor(
         setAddsDrafts,
         listsRedactions: listsRedactions && annotations?.redactions !== undefined,
         setListsRedactions,
+        rejectedIds,
+        forgetRejected: () => setRejectedIds([]),
         newReason,
         setNewReason,
         writtenReply,
@@ -697,13 +701,16 @@ export function useAnnotationEditor(
                 setMessage(user ? t('pdf.annotationAssigned') : t('pdf.annotationUnassigned'));
             }, t('pdf.notAssigned')),
         /** Returns whether it was saved. */
-        decide: (marks: PdfAnnotation[], status: PdfRedactionStatus) =>
+        decide: (marks: PdfAnnotation[], status: Exclude<PdfRedactionStatus, 'withdrawn'>) =>
             save(async () => {
                 await annotations?.redactions?.onDecide?.(marks, status);
+                if (status === 'rejected')
+                    setRejectedIds((current) => [...new Set([...current, ...marks.map(({ id }) => id)])]);
+                const isRestored = marks.every(({ redaction }) => redaction?.status === 'withdrawn');
                 const messages = {
                     accepted: t('pdf.redactionAccepted'),
                     rejected: t('pdf.redactionRejected'),
-                    proposed: t('pdf.redactionUndecided'),
+                    proposed: isRestored ? t('pdf.redactionProposedAgain') : t('pdf.redactionUndecided'),
                 };
                 setMessage(marks.length === 1 ? messages[status] : `${messages[status]} (${marks.length})`);
             }, t('pdf.redactionNotSaved')),

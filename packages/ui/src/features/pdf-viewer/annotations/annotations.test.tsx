@@ -55,6 +55,7 @@ import { PdfPageSlider } from '../PdfPageSlider';
 import type {
     PdfAnnotation,
     PdfAnnotations,
+    PdfRedactionAssistantView,
     PdfRedactionSearch,
     PdfRedactionSearches,
     PdfRedactionStatus,
@@ -2128,6 +2129,69 @@ describe('the annotations of a PDF', () => {
             );
             expect(list.queryByRole('group', { name: 'Pages without text' })).toBeNull();
             list.getByText('This search read an earlier file');
+        });
+
+        describe('with an agent', () => {
+            const found = (id: string, term: string, status: PdfRedactionStatus = 'proposed'): PdfAnnotation => ({
+                ...place,
+                id,
+                shape: { type: 'redact-area', rect: [0, 0, 10, 10] },
+                redaction: { status, canDecide: true, foundBy: { term } },
+            });
+            const renderAssistant = vi.fn(({ page, selected, request }: PdfRedactionAssistantView) => (
+                <p>{`Page ${page}, mark ${selected?.id ?? 'none'}, request ${request?.text ?? 'none'}`}</p>
+            ));
+            const openWith = async (marks: PdfAnnotation[]) => {
+                const onDecide = vi.fn(async () => {});
+                const redactions = { canAdd: true, onDecide, renderAssistant };
+                const all = setupMarks({ items: marks, redactions });
+                await all.user.click(tool(`${marks.length} annotation${marks.length > 1 ? 's' : ''}`));
+                await all.user.click(tool('Redaction'));
+                return { ...all, onDecide, redactions, list: within(marksList()) };
+            };
+
+            it('opens the conversation on demand, which knows the page and the selected mark', async () => {
+                const { user, list } = await openWith([marks[0]]);
+                expect(renderAssistant).not.toHaveBeenCalled();
+                await user.click(screen.getByRole('button', { name: 'Redact with an agent' }));
+                const chat = within(screen.getByRole('region', { name: 'Redact with an agent' }));
+                chat.getByText('Page 1, mark none, request none');
+                await user.click(list.getByRole('button', { name: /^Go to the redaction mark/ }));
+                chat.getByText('Page 1, mark m1, request none');
+                await user.click(screen.getByRole('button', { name: 'Redact with an agent' }));
+                expect(screen.queryByText(/request none/)).toBeNull();
+            });
+
+            it('asks it to withdraw what is like the marks that the user rejected', async () => {
+                const acme = found('a1', 'Acme');
+                const { user, annotations, show, onDecide, redactions, list } = await openWith([
+                    acme,
+                    found('b1', 'Initech'),
+                ]);
+                const ask = { name: 'Ask the agent to withdraw similar marks' };
+                expect(list.queryByRole('button', ask)).toBeNull();
+                onDecide.mockImplementationOnce(async () => {
+                    const items = [found('a1', 'Acme', 'rejected'), found('b1', 'Initech')];
+                    act(() => show({ ...annotations, redactions, items }));
+                });
+                await user.click(list.getAllByRole('button', { name: /^Reject:/ })[0]);
+                await user.click(list.getByRole('button', ask));
+                screen.getByText(/request I rejected these marks: “Acme”\. Withdraw the other marks/);
+                expect(list.queryByRole('button', ask)).toBeNull();
+            });
+
+            it('shows what it withdrew and why, and lets the user propose it again', async () => {
+                const withdrawn = found('w1', 'Acme', 'withdrawn');
+                const redaction = { status: 'withdrawn' as const, withdrawnBecause: 'Keep the companies' };
+                const { user, onDecide, list } = await openWith([
+                    { ...withdrawn, redaction: { ...withdrawn.redaction, ...redaction, canRestore: true } },
+                    { ...found('w2', 'Initech'), redaction },
+                ]);
+                await user.click(list.getByRole('button', { name: 'Withdrawn (2)' }));
+                expect(list.getAllByText('Keep the companies')).toHaveLength(2);
+                await user.click(list.getByRole('button', { name: /^Propose again/ }));
+                expect(onDecide).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ id: 'w1' })], 'proposed');
+            });
         });
 
         describe('that a search found', () => {

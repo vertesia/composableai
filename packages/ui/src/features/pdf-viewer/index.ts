@@ -9,6 +9,7 @@ export type {
     PdfAnnotationShape,
     PdfAnnotations,
     PdfAnnotationTool,
+    PdfRedactionAssistantView,
     PdfRedactionPattern,
     PdfRedactionPolicy,
     PdfRedactionSearch,
