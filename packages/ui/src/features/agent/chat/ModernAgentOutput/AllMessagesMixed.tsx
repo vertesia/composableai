@@ -2612,9 +2612,11 @@ function AllMessagesMixedComponent({
 
     // Throttled scroll function
     const performScroll = useCallback(() => {
-        if (bottomRef.current) {
+        const container = containerRef.current;
+        if (typeof container?.scrollTo === 'function') {
             programmaticScrollRef.current = true;
-            bottomRef.current.scrollIntoView({ behavior: isStreaming ? 'instant' : 'smooth' });
+            // Not `scrollIntoView`, which also scrolls what the conversation is in.
+            container.scrollTo({ top: container.scrollHeight, behavior: isStreaming ? 'instant' : 'smooth' });
             lastScrollTimeRef.current = Date.now();
             // Reset the programmatic flag after the browser processes the scroll
             requestAnimationFrame(() => {
@@ -2622,7 +2624,7 @@ function AllMessagesMixedComponent({
             });
         }
         scrollScheduledRef.current = null;
-    }, [bottomRef, isStreaming]);
+    }, [isStreaming]);
 
     // Auto-scroll to bottom when messages or streaming messages change
     // Throttled to max 10 scrolls/sec to prevent layout thrashing

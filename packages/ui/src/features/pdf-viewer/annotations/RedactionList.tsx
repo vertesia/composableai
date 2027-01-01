@@ -156,13 +156,20 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
     const searches = redactions?.searches;
     // Without marks, the conversation has all the room.
     const hasContent = !hasAgent || allMarks.length > 0 || searches?.latest !== undefined;
+    // It is open then, and stays so when the agent adds a mark.
+    if (!hasContent && !isAssistantOpen) setIsAssistantOpen(true);
     const list = (
         <div
-            className={cn(
-                'flex shrink-0 flex-col gap-2 overflow-y-auto p-2 text-sm',
-                // Room for a mark, also where the conversation leaves none: then both scroll.
-                hasContent ? 'min-h-40 flex-1' : !redactions?.notice && 'hidden',
-            )}
+            className={
+                // Not displayed, but there: the state of a search is only read aloud where it changes.
+                !hasContent && !redactions?.notice
+                    ? 'sr-only'
+                    : cn(
+                          'flex shrink-0 flex-col gap-2 overflow-y-auto p-2 text-sm',
+                          // Room for a mark, also where the conversation leaves none: then both scroll.
+                          hasContent && 'min-h-40 flex-1',
+                      )
+            }
         >
             {redactions && hasContent && (
                 <div className="flex items-center gap-1">
@@ -267,7 +274,7 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
             tabIndex={-1}
             aria-label={t('pdf.redactions')}
             className={cn(
-                'flex flex-col overflow-y-auto outline-none',
+                'relative flex flex-col overflow-y-auto outline-none',
                 'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                 className,
             )}
@@ -279,7 +286,7 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                     view={{ page: currentPage, selected: allMarks.find(({ id }) => id === editor.selectedId), request }}
                     isAlone={!hasContent}
                     actions={!hasContent && <MoreActions redactions={redactions} />}
-                    isOpen={isAssistantOpen || !hasContent}
+                    isOpen={isAssistantOpen}
                     onOpenChange={setIsAssistantOpen}
                 />
             )}
@@ -308,8 +315,11 @@ function Assistant({ render, view, isAlone, actions, isOpen, onOpenChange }: Ass
         <div
             className={cn(
                 'flex flex-col',
-                isAlone ? 'min-h-0 flex-1' : 'shrink-0 border-t border-border',
-                !isAlone && isOpen && 'h-1/2 min-h-72',
+                isAlone ? 'flex-1' : 'border-t border-border',
+                !isAlone && isOpen && 'h-1/2',
+                // Room for the message box: a lower panel scrolls.
+                isOpen && 'min-h-72',
+                'shrink-0',
             )}
         >
             <div className="flex shrink-0 items-center gap-1 p-1">
@@ -454,7 +464,9 @@ function PagesToOpen({ pagesSeen, pageCount, currentPage, onShowPage, listRef }:
                                 <Info className="text-muted" />
                             </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-64 p-2 text-xs">{t('pdf.pagesOpenedHelp')}</PopoverContent>
+                        <PopoverContent aria-labelledby={statusId} className="w-64 p-2 text-xs">
+                            {t('pdf.pagesOpenedHelp')}
+                        </PopoverContent>
                     </Popover>
                     <Button
                         variant="outline"

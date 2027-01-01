@@ -142,7 +142,7 @@ describe('AllMessagesMixed summary view', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-05-31T00:00:00.000Z'));
-        Element.prototype.scrollIntoView = vi.fn();
+        Element.prototype.scrollTo = vi.fn();
     });
 
     afterEach(() => {
@@ -3358,7 +3358,7 @@ describe('AllMessagesMixed — answer feedback', () => {
 
 describe('AllMessagesMixed model reasoning', () => {
     beforeEach(() => {
-        Element.prototype.scrollIntoView = vi.fn();
+        Element.prototype.scrollTo = vi.fn();
     });
 
     const question = makeMessage({ timestamp: 1000, type: AgentMessageType.QUESTION, message: 'Which one?' });
@@ -3438,7 +3438,7 @@ describe('AllMessagesMixed model reasoning', () => {
 
     it('does not scroll for reasoning that grows out of sight', async () => {
         const { rerenderSummary } = renderSummary([question], false, live({ reasoning: 'Compare' }));
-        const scroll = vi.mocked(Element.prototype.scrollIntoView);
+        const scroll = vi.mocked(Element.prototype.scrollTo);
         await waitFor(() => expect(scroll).toHaveBeenCalled());
         await new Promise((resolve) => setTimeout(resolve, 200));
         scroll.mockClear();

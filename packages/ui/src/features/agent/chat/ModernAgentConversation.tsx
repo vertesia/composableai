@@ -1111,7 +1111,8 @@ function StartWorkflowView({
                 {/* Empty conversation area with instructions */}
                 <div
                     className={cn(
-                        'flex flex-col items-center justify-end bg-background px-4',
+                        // `safe`: what is too long for the space starts at its top, and can be scrolled to.
+                        'flex flex-col items-center justify-end-safe bg-background px-4',
                         isCompactStartView ? 'shrink-0 pt-3' : 'flex-1 overflow-y-auto',
                     )}
                 >
@@ -1120,7 +1121,7 @@ function StartWorkflowView({
                     ) : (
                         <div
                             className={cn(
-                                'mx-auto flex w-full max-w-3xl flex-col justify-end',
+                                'mx-auto flex w-full max-w-3xl shrink-0 flex-col justify-end',
                                 isCompactStartView ? '' : 'min-h-full py-8',
                             )}
                         >

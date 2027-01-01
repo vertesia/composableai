@@ -363,8 +363,8 @@ export function useAnnotationEditor(
     const newRedaction = (page: number, shape: PdfAnnotationShape): PdfAnnotationDrawing => ({
         page,
         shape,
-        // Only one that the user sees: beside an agent, its field is there while a tool is active.
-        reason: ((isRedactionTool(tool) || !annotations?.redactions?.renderAssistant) && newReason.trim()) || undefined,
+        // Only one that the user sees: its field is there while a tool is active.
+        reason: (isRedactionTool(tool) && newReason.trim()) || undefined,
     });
 
     const placeShape = (page: number, shape: PdfAnnotationShape, quote?: string) =>
