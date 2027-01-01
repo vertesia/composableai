@@ -96,6 +96,8 @@ export interface PdfAnnotationReply {
     updatedAt?: string;
     /** Whether its text was changed since it was added. */
     isEdited?: boolean;
+    /** Only its author sees it, until they publish it: it is then the last reply. */
+    isDraft?: boolean;
     /** Present when `author` brought it here from a file. */
     importedFrom?: PdfAnnotationOrigin;
     canEdit?: boolean;
@@ -258,6 +260,8 @@ export interface PdfAnnotations {
         mentions: PdfAnnotationMention[],
     ) => Promise<unknown>;
     onDeleteReply?: (annotation: PdfAnnotation, reply: PdfAnnotationReply) => Promise<unknown>;
+    /** Shows a draft reply to everyone who can open the document. Not called while the annotation is resolved. */
+    onPublishReply?: (annotation: PdfAnnotation, reply: PdfAnnotationReply) => Promise<unknown>;
     /** Shows a draft to everyone who can open the document. Without it, there are no drafts. */
     onPublish?: (annotation: PdfAnnotation) => Promise<unknown>;
     /** Resolves an annotation, or reopens it. */

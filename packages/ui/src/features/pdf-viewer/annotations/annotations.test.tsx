@@ -1089,6 +1089,27 @@ describe('the annotations of a PDF', () => {
         expect(resolve.getAttribute('aria-disabled')).toBe('false');
     });
 
+    it('does not save the text of a draft reply for everyone when it was published meanwhile', async () => {
+        const { user, annotations, show, onChangeReply } = setupReplies({
+            items: talked({ replies: [replies[0], { ...replies[1], isDraft: true }] }),
+        });
+        await openList(user);
+        await press(user, 'Edit the reply 2');
+        await user.keyboard(' a lot');
+        show({ ...annotations, items: talked() });
+        await press(user, 'Edit the reply 2');
+        await user.click(tool('Save'));
+        expect(await screen.findByText(/This draft was published meanwhile/)).toBeTruthy();
+        expect(onChangeReply).not.toHaveBeenCalled();
+        expect(screen.getByRole('textbox', { name: 'Write a reply' })).toHaveProperty('value', 'Thanks a lot');
+        // Unless the user edits what they published.
+        await user.keyboard('{Escape}');
+        await press(user, 'Edit the reply 2');
+        await user.keyboard('!');
+        await user.click(tool('Save'));
+        expect(onChangeReply).toHaveBeenCalledOnce();
+    });
+
     it('ends the change of a reply that the user deletes', async () => {
         const { user, annotations, show } = setupReplies();
         await openList(user);
