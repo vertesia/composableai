@@ -13,10 +13,14 @@ import {
     useRef,
     useState,
 } from 'react';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { AnnotationLayer } from './annotations/AnnotationLayer.js';
 import { AnnotationPanel } from './annotations/AnnotationPanel.js';
-import { AnnotationListButton, AnnotationToolbar } from './annotations/AnnotationToolbar.js';
+import {
+    AnnotationListButton,
+    AnnotationToolbar,
+    AnnotationVisibilityButton,
+} from './annotations/AnnotationToolbar.js';
 import type { PdfAnnotations } from './annotations/types.js';
 import { useAnnotationEditor } from './annotations/useAnnotationEditor.js';
 import { usePagesSeen } from './annotations/usePagesSeen.js';
@@ -51,6 +55,8 @@ interface PdfPageSliderProps {
     compact?: boolean;
     /** Extra content to render in the header (e.g., fullscreen button) */
     headerExtra?: ReactNode;
+    /** Where the header is drawn, in place of above the pages: a flex row of the host. `null` until it is there. */
+    headerContainer?: HTMLElement | null;
     /**
      * Content drawn over a page (e.g., highlights), positioned in a box the size of the page drawn `width` wide. The box
      * turns with the page. It lets the pointer through to the text: an element that takes input needs
@@ -103,6 +109,7 @@ export function PdfPageSlider({
     className,
     compact = false,
     headerExtra,
+    headerContainer,
     renderPageOverlay,
     annotations,
     language,
@@ -138,7 +145,7 @@ export function PdfPageSlider({
         resizeObserver.observe(body);
         return () => resizeObserver.disconnect();
     }, []);
-    const editor = useAnnotationEditor(annotations, ref, scrollContainerRef);
+    const editor = useAnnotationEditor(annotations, ref, scrollContainerRef, headerContainer);
     const [baseWidth, setBaseWidth] = useState<number | undefined>(undefined);
     const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
     const [rotation, setRotation] = useState<PdfViewRotation>(0);
@@ -357,44 +364,53 @@ export function PdfPageSlider({
         }
     };
 
-    return (
-        <div ref={ref} className={clsx('flex flex-col items-stretch', className)}>
-            <div
-                className={clsx(
-                    'flex flex-wrap items-center justify-between gap-x-2 border-b border-border px-2',
-                    compact ? 'min-h-8' : 'min-h-10',
+    const header = (
+        <div
+            className={clsx(
+                'flex flex-wrap items-center justify-between gap-x-2',
+                headerContainer === undefined ? 'border-b border-border px-2' : 'flex-auto',
+                compact ? 'min-h-8' : 'min-h-10',
+            )}
+        >
+            <div className="flex items-center gap-x-1">
+                <ZoomControls
+                    zoom={zoom}
+                    onZoomIn={zoomIn}
+                    onZoomOut={zoomOut}
+                    onFitToView={fitToView}
+                    canZoomIn={zoom < ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+                    canZoomOut={zoom > ZOOM_LEVELS[0]}
+                />
+                <Button variant="ghost" size="xs" onClick={rotate} title={t('pdf.rotate')}>
+                    <RotateCw />
+                </Button>
+                {headerExtra && (
+                    <>
+                        <div className="w-px h-4 bg-border mx-1" />
+                        {headerExtra}
+                    </>
                 )}
-            >
-                <div className="flex items-center gap-x-1">
-                    <ZoomControls
-                        zoom={zoom}
-                        onZoomIn={zoomIn}
-                        onZoomOut={zoomOut}
-                        onFitToView={fitToView}
-                        canZoomIn={zoom < ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
-                        canZoomOut={zoom > ZOOM_LEVELS[0]}
-                    />
-                    <Button variant="ghost" size="xs" onClick={rotate} title={t('pdf.rotate')}>
-                        <RotateCw />
-                    </Button>
-                    {headerExtra && (
-                        <>
-                            <div className="w-px h-4 bg-border mx-1" />
-                            {headerExtra}
-                        </>
-                    )}
-                </div>
-                <div className="flex items-center gap-x-0.5">
-                    <Button variant="ghost" size="xs" onClick={goPrev} title={t('pdf.previousPage')}>
-                        <ChevronUp />
-                    </Button>
-                    <Button variant="ghost" size="xs" onClick={goNext} title={t('pdf.nextPage')}>
-                        <ChevronDown />
-                    </Button>
-                    <PageNavigator currentPage={currentPage} totalPages={pageCount} onChange={onChange} />
-                    {annotations && <AnnotationListButton editor={editor} />}
-                </div>
             </div>
+            <div className="flex flex-wrap items-center gap-x-0.5">
+                <Button variant="ghost" size="xs" onClick={goPrev} title={t('pdf.previousPage')}>
+                    <ChevronUp />
+                </Button>
+                <Button variant="ghost" size="xs" onClick={goNext} title={t('pdf.nextPage')}>
+                    <ChevronDown />
+                </Button>
+                <PageNavigator currentPage={currentPage} totalPages={pageCount} onChange={onChange} />
+                {annotations?.visibility && <AnnotationVisibilityButton editor={editor} />}
+                {annotations && editor.isShown && <AnnotationListButton editor={editor} />}
+            </div>
+        </div>
+    );
+
+    return (
+        <div
+            ref={ref}
+            className={clsx('flex flex-col items-stretch', headerContainer && 'border-t border-border', className)}
+        >
+            {headerContainer === undefined ? header : headerContainer && createPortal(header, headerContainer)}
             <div ref={bodyRef} className="min-h-0 flex-1">
                 <ResizablePanelGroup
                     direction={isWide ? 'horizontal' : 'vertical'}
@@ -402,14 +418,14 @@ export function PdfPageSlider({
                     className={clsx(
                         // The list, which is first, is shown after the handle, and the pages before both.
                         '[&>:not(:last-child)]:order-1 [&>:first-child:not(:last-child)]:order-2',
-                        // Closed, the list keeps what is being written in it, and the pages take its place.
+                        // Closed, the list keeps what is being written in it and the agent, and the pages take its place.
                         // Important: the library gives both panels a style of their own.
                         !editor.isListOpen &&
                             '[&>[data-panel]:not(:last-child)]:hidden! [&>[data-panel]:last-child]:grow!',
                     )}
                 >
                     {/* Before the pages for the keyboard: more of them are drawn as the focus goes down */}
-                    {annotations && (editor.isListOpen || editor.isWriting) && (
+                    {annotations && (editor.isListOpen || editor.isWriting || editor.hasAssistant) && (
                         <ResizablePanel
                             id={`${id}-list-${isWide ? 'beside' : 'below'}`}
                             className="flex"
@@ -431,7 +447,7 @@ export function PdfPageSlider({
                         className="relative grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]"
                         minSize={MIN_PAGES_SIZE}
                     >
-                        {annotations && <AnnotationToolbar editor={editor} />}
+                        {annotations && editor.isShown && <AnnotationToolbar editor={editor} />}
                         <div
                             ref={scrollContainerRef}
                             className={clsx(
@@ -537,15 +553,18 @@ export function PdfPageSlider({
                                                     )}
                                                 </div>
                                             )}
-                                            {annotations && geometry && thumbnailWidth !== undefined && (
-                                                <AnnotationLayer
-                                                    editor={editor}
-                                                    pageNumber={pageNumber}
-                                                    geometry={geometry}
-                                                    rotation={rotation}
-                                                    pageWidth={thumbnailWidth}
-                                                />
-                                            )}
+                                            {annotations &&
+                                                editor.isShown &&
+                                                geometry &&
+                                                thumbnailWidth !== undefined && (
+                                                    <AnnotationLayer
+                                                        editor={editor}
+                                                        pageNumber={pageNumber}
+                                                        geometry={geometry}
+                                                        rotation={rotation}
+                                                        pageWidth={thumbnailWidth}
+                                                    />
+                                                )}
                                         </div>
                                     </div>
                                 )}

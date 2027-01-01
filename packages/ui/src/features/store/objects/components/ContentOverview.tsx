@@ -114,6 +114,7 @@ interface OfficePdfPreviewPanelProps {
     officePdfError?: string;
     /** Shows this page. */
     goTo?: { page: number };
+    headerContainer: HTMLElement | null;
 }
 
 interface OfficePdfActionsProps {
@@ -851,11 +852,15 @@ function DataPanelContent({
     const keepPdfPreviewMounted = hasVisitedPdfPanel && !showProcessingPanel;
 
     const textContainerRef = useRef<HTMLDivElement | null>(null);
+    // The controls of the PDF are in the row of the views: the pages get the room of a second one.
+    const [pdfHeader, setPdfHeader] = useState<HTMLDivElement | null>(null);
+    /** The document opens as it is: the user asks for the annotations, or follows a link to one. */
+    const [showsAnnotations, setShowsAnnotations] = useState(false);
 
     return (
         // A light grey surface around the views; the text itself sits on white.
         <div className="flex h-full flex-col bg-muted">
-            <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 px-3 py-1">
                 <div className="flex items-center gap-2">
                     {/* Which view of the object: one choice among a few, so a segmented radio group (as in the
                         Date filter). Its bar a shade darker than the viewer's surface, the chosen view white. */}
@@ -942,6 +947,7 @@ function DataPanelContent({
                         </div>
                     )}
                 </div>
+                <div ref={setPdfHeader} className={showPdfPreviewPanel ? 'flex flex-auto' : 'hidden'} />
                 {currentPanel === PanelView.Text && !showProcessingPanel && !isEditing && (
                     <TextActions
                         object={object}
@@ -1030,8 +1036,13 @@ function DataPanelContent({
                             object={object}
                             resolveUrl={resolveUrl}
                             goTo={focusedPdfPage}
+                            headerContainer={pdfHeader}
                             annotations={
-                                pdfAnnotations && { ...pdfAnnotations, onEditingChange: handleAnnotatingChange }
+                                pdfAnnotations && {
+                                    ...pdfAnnotations,
+                                    onEditingChange: handleAnnotatingChange,
+                                    visibility: { isShown: showsAnnotations, onChange: setShowsAnnotations },
+                                }
                             }
                         />
                     </div>
@@ -1046,6 +1057,7 @@ function DataPanelContent({
                             officePdfConverting={officePdfConverting}
                             officePdfError={officePdfError}
                             goTo={focusedPdfPage}
+                            headerContainer={pdfHeader}
                         />
                     </div>
                 )}
@@ -1523,16 +1535,24 @@ function PdfPreviewPanel({
     resolveUrl,
     goTo,
     annotations,
+    headerContainer,
 }: {
     object: ContentObject;
     resolveUrl?: (source: UniversalDocumentSource, disposition: 'inline' | 'attachment') => Promise<string>;
     goTo?: { page: number };
     annotations?: PdfAnnotations;
+    headerContainer: HTMLElement | null;
 }) {
     if (goTo && !resolveUrl) {
         return (
             <div className="h-full">
-                <SimplePdfViewer object={object} className="h-full" goTo={goTo} annotations={annotations} />
+                <SimplePdfViewer
+                    object={object}
+                    className="h-full"
+                    goTo={goTo}
+                    annotations={annotations}
+                    headerContainer={headerContainer}
+                />
             </div>
         );
     }
@@ -1555,6 +1575,7 @@ function PdfPreviewPanel({
                 showHeader={false}
                 resolveUrl={resolveUrl}
                 annotations={annotations}
+                pdfHeaderContainer={headerContainer}
             />
         </div>
     );
@@ -1572,6 +1593,7 @@ function OfficePdfPreviewPanel({
     officePdfConverting,
     officePdfError,
     goTo,
+    headerContainer,
 }: OfficePdfPreviewPanelProps) {
     const { t } = useUITranslation();
     if (officePdfConverting) {
@@ -1601,6 +1623,7 @@ function OfficePdfPreviewPanel({
                     className="h-full"
                     language={getDocumentLanguage(object)}
                     goTo={goTo}
+                    headerContainer={headerContainer}
                 />
             </div>
         );
@@ -1619,7 +1642,12 @@ function OfficePdfPreviewPanel({
 
         return (
             <div className="h-full">
-                <UniversalDocumentViewer source={source} className="h-full" />
+                <UniversalDocumentViewer
+                    source={source}
+                    className="h-full"
+                    showHeader={false}
+                    pdfHeaderContainer={headerContainer}
+                />
             </div>
         );
     }
@@ -1636,7 +1664,12 @@ function OfficePdfPreviewPanel({
 
         return (
             <div className="h-full">
-                <UniversalDocumentViewer source={source} className="h-full" />
+                <UniversalDocumentViewer
+                    source={source}
+                    className="h-full"
+                    showHeader={false}
+                    pdfHeaderContainer={headerContainer}
+                />
             </div>
         );
     }
@@ -1653,7 +1686,13 @@ function OfficePdfPreviewPanel({
 
     return (
         <div className="h-full">
-            <UniversalDocumentViewer source={source} converters={converters} className="h-full" />
+            <UniversalDocumentViewer
+                source={source}
+                converters={converters}
+                className="h-full"
+                showHeader={false}
+                pdfHeaderContainer={headerContainer}
+            />
         </div>
     );
 }

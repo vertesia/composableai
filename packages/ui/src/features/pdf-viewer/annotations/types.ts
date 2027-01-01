@@ -1,4 +1,5 @@
 import type { PdfPageRotation, PdfPoint, PdfRect } from '@vertesia/common';
+import type { ReactNode } from 'react';
 
 /** How far a text is turned clockwise on the page itself, before the rotation of the page. 0 when absent. */
 type PdfTextRotation = PdfPageRotation;
@@ -51,7 +52,8 @@ export interface PdfAnnotationDrawing {
     reason?: string;
 }
 
-export type PdfRedactionStatus = 'proposed' | 'accepted' | 'rejected';
+/** `withdrawn`: an agent took its proposal back. It is still listed, so that a person can propose it again. */
+export type PdfRedactionStatus = 'proposed' | 'accepted' | 'rejected' | 'withdrawn';
 
 /** Someone that a text mentions. */
 export interface PdfAnnotationMention {
@@ -143,6 +145,10 @@ export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
         decidedAt?: string;
         /** Whether the user can accept or reject it, or take the decision back. */
         canDecide?: boolean;
+        /** What the user had asked when an agent withdrew it. */
+        withdrawnBecause?: string;
+        /** Whether the user can propose a withdrawn one again. */
+        canRestore?: boolean;
         /** What a search found there: a word or a name, or what a pattern stands for. */
         foundBy?: {
             term?: string;
@@ -215,6 +221,15 @@ export interface PdfRedactionSearches {
     onStop?: (search: PdfRedactionSearch) => Promise<unknown>;
 }
 
+/** What an agent can be told about the viewer. */
+export interface PdfRedactionAssistantView {
+    /** The page on the screen. */
+    page: number;
+    selected?: PdfAnnotation;
+    /** What the user asked with a button of the list, to send as their message. Every new object is another message. */
+    request?: { text: string };
+}
+
 /** What the user can do with redaction marks. They are among the annotations of the document. */
 export interface PdfRedactions {
     canAdd: boolean;
@@ -227,8 +242,13 @@ export interface PdfRedactions {
     reasons?: string[];
     /** With it, the user sees the latest search for what to redact. */
     searches?: PdfRedactionSearches;
-    /** Accepts or rejects marks, or takes the decisions back. */
-    onDecide?: (marks: PdfAnnotation[], status: PdfRedactionStatus) => Promise<unknown>;
+    /**
+     * Draws a conversation with an agent that works on the same marks. It fills the place that it gets, above the
+     * list, once the user opens it.
+     */
+    renderAssistant?: (view: PdfRedactionAssistantView) => ReactNode;
+    /** Accepts or rejects marks, takes the decisions back, or proposes withdrawn ones again. */
+    onDecide?: (marks: PdfAnnotation[], status: Exclude<PdfRedactionStatus, 'withdrawn'>) => Promise<unknown>;
     /** The pages that the user opened. With them, the list of marks tells how many are left. */
     pagesSeen?: number[];
     /**
@@ -246,6 +266,8 @@ export interface PdfRedactions {
  */
 export interface PdfAnnotations {
     items: PdfAnnotation[];
+    /** Lets the user show and hide the annotations with their tools. Without it, they are always there. */
+    visibility?: { isShown: boolean; onChange: (isShown: boolean) => void };
     /** Whether the user can add one. */
     canAdd: boolean;
     /** With it, the user can mark what to redact. */

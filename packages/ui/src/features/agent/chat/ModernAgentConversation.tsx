@@ -151,7 +151,8 @@ export type StartWorkflowFn = (
     options?: StartWorkflowOptions,
 ) => Promise<{ agent_run_id: string } | undefined>;
 
-export type SendAgentMessageFn = (message: string, inputMetadata?: Record<string, unknown>) => void;
+/** Returns false for a message that is not sent, such as while another one still is. */
+export type SendAgentMessageFn = (message: string, inputMetadata?: Record<string, unknown>) => boolean;
 
 const EMPTY_STREAMING_MESSAGES = new Map<string, never>();
 const COLLAPSED_STAGED_FILE_COUNT = 3;
@@ -2260,14 +2261,14 @@ function ModernAgentConversationInner({
 
     // Send a message to the agent
     const handleSendMessage = useCallback(
-        (message: string, inputMetadata?: Record<string, unknown>) => {
+        (message: string, inputMetadata?: Record<string, unknown>): boolean => {
             const trimmed = message.trim();
-            if (!trimmed || isSendingRef.current) return;
+            if (!trimmed || isSendingRef.current) return false;
 
             // A terminal run only accepts input when it can be continued (restarted).
             // handleSendMessage is also reachable from inline message actions (AllMessagesMixed),
             // so guard here too — read-only terminal views that hide the composer must not restart.
-            if (isWorkflowTerminalRef.current && !canContinueConversationRef.current) return;
+            if (isWorkflowTerminalRef.current && !canContinueConversationRef.current) return false;
 
             // Block if files are still processing
             if (hasProcessingFilesRef.current) {
@@ -2277,7 +2278,7 @@ function ModernAgentConversationInner({
                     description: t('agent.waitForFilesProcessing'),
                     duration: 3000,
                 });
-                return;
+                return false;
             }
 
             const requestInputId = getRequestInputResponseIdFromMetadata(inputMetadata);
@@ -2383,6 +2384,7 @@ function ModernAgentConversationInner({
                 .finally(() => {
                     setIsSending(false);
                 });
+            return true;
         },
         [
             agentRunId,

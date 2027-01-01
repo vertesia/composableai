@@ -1,6 +1,17 @@
 import { Button, cn, DeleteModal, errorMessage, useToast } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
-import { Check, ChevronDown, ChevronRight, Download, LocateFixed, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
+import {
+    Bot,
+    Check,
+    ChevronDown,
+    ChevronRight,
+    Download,
+    LocateFixed,
+    Pencil,
+    RotateCcw,
+    Trash2,
+    X,
+} from 'lucide-react';
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { UserInfo } from '../../user/index.js';
 import { AnnotationForm, ReasonField } from './AnnotationForm.js';
@@ -10,7 +21,7 @@ import { isFiltering, matcherOf, NO_FILTER } from './filter.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
 import { RedactionSearchPanel, usePatternNames } from './RedactionSearch.js';
-import type { PdfAnnotation, PdfRedactionStatus } from './types.js';
+import type { PdfAnnotation, PdfRedactionAssistantView, PdfRedactionStatus, PdfRedactions } from './types.js';
 import type { AnnotationEditor } from './useAnnotationEditor.js';
 
 interface RedactionListProps {
@@ -39,6 +50,12 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
     const [filter, setFilter] = useState<PdfRedactionStatus>();
     const [search, setSearch] = useState(NO_FILTER);
     const [toDelete, setToDelete] = useState<PdfAnnotation>();
+    const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+    const openAssistant = (isOpen: boolean) => {
+        setIsAssistantOpen(isOpen);
+        if (isOpen) editor.setHasAssistant(true);
+    };
+    const [request, setRequest] = useState<PdfRedactionAssistantView['request']>();
     const deletedId = useRef<string>(undefined);
     const allMarks = editor.shown.filter(({ redaction }) => redaction !== undefined).sort((a, b) => a.page - b.page);
     const isMatch = matcherOf(search);
@@ -58,6 +75,15 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
         { status: 'proposed', label: t('pdf.redactionsToDecide', { number: countOf('proposed') }) },
         { status: 'accepted', label: t('pdf.redactionsAccepted', { number: countOf('accepted') }) },
         { status: 'rejected', label: t('pdf.redactionsRejected', { number: countOf('rejected') }) },
+        // Only an agent withdraws.
+        ...(allMarks.some((mark) => statusOf(mark) === 'withdrawn')
+            ? [
+                  {
+                      status: 'withdrawn' as const,
+                      label: t('pdf.redactionsWithdrawn', { number: countOf('withdrawn') }),
+                  },
+              ]
+            : []),
     ];
 
     // The button that opened the dialog is gone with its mark.
@@ -106,15 +132,14 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
         if (mark || edited) setEdited(mark && { id: mark.id, place: placeOf(mark) });
     }
     const entries = [...Map.groupBy(current, (mark) => (mark.id === edited?.id ? edited.place : placeOf(mark)))];
-    return (
+    const list = (
         <section
             ref={listRef}
             tabIndex={-1}
             aria-label={t('pdf.redactions')}
             className={cn(
-                'flex flex-col gap-2 overflow-y-auto p-2 text-sm outline-none',
+                'flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 text-sm outline-none',
                 'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                className,
             )}
         >
             <p className="rounded-md bg-attention p-2 text-attention">{t('pdf.redactionsRemoveNothing')}</p>
@@ -155,6 +180,17 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
             )}
             {redactions?.onDownloadLog && <LogButton onDownload={redactions.onDownloadLog} />}
             {redactions?.onDecide && <AcceptMust editor={editor} marks={foundAndShown} listRef={listRef} />}
+            {redactions?.renderAssistant && (
+                <AskSimilar
+                    listRef={listRef}
+                    editor={editor}
+                    marks={allMarks}
+                    onAsk={(text) => {
+                        openAssistant(true);
+                        setRequest({ text });
+                    }}
+                />
+            )}
             <FilterBar
                 filter={search}
                 onChange={(next) => {
@@ -217,6 +253,107 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                 }}
             />
         </section>
+    );
+    return (
+        <div className={cn('flex flex-col', className)}>
+            {redactions?.renderAssistant && (
+                <Assistant
+                    render={redactions.renderAssistant}
+                    view={{ page: currentPage, selected: allMarks.find(({ id }) => id === editor.selectedId), request }}
+                    isOpen={isAssistantOpen}
+                    wasOpen={editor.hasAssistant}
+                    onOpenChange={openAssistant}
+                />
+            )}
+            {list}
+        </div>
+    );
+}
+
+interface AssistantProps {
+    render: NonNullable<PdfRedactions['renderAssistant']>;
+    view: PdfRedactionAssistantView;
+    isOpen: boolean;
+    wasOpen: boolean;
+    onOpenChange: (isOpen: boolean) => void;
+}
+
+/**
+ * The conversation with an agent, above the marks that both work on. Once it was open it stays, hidden: it tells when the
+ * agent changed the marks, and keeps what the user is writing.
+ */
+function Assistant({ render, view, isOpen, wasOpen, onOpenChange }: AssistantProps) {
+    const { t } = useUITranslation();
+    const id = useId();
+    const Chevron = isOpen ? ChevronDown : ChevronRight;
+    return (
+        <div className={cn('flex shrink-0 flex-col border-b border-border', isOpen && 'h-1/2 min-h-72')}>
+            <Button
+                variant="ghost"
+                size="sm"
+                className="m-1 h-auto shrink-0 justify-start text-start whitespace-normal"
+                aria-expanded={isOpen}
+                aria-controls={wasOpen ? id : undefined}
+                onClick={() => onOpenChange(!isOpen)}
+            >
+                <Chevron />
+                <Bot />
+                {t('pdf.redactWithAgent')}
+            </Button>
+            {wasOpen && (
+                <section
+                    id={id}
+                    aria-label={t('pdf.redactWithAgent')}
+                    className={cn('min-h-0 flex-1 overflow-hidden', !isOpen && 'hidden')}
+                >
+                    {render(view)}
+                </section>
+            )}
+        </div>
+    );
+}
+
+/** How many names a request has: the agent sees all that the user rejected. */
+const NAMES_ASKED = 5;
+
+interface AskSimilarProps {
+    editor: AnnotationEditor;
+    marks: PdfAnnotation[];
+    onAsk: (text: string) => void;
+    /** Gets the focus once the button is gone. */
+    listRef: RefObject<HTMLElement | null>;
+}
+
+/** Once the user rejected what a search found, offers to let the agent look for the rest of that kind. */
+function AskSimilar({ editor, marks, onAsk, listRef }: AskSimilarProps) {
+    const { t } = useUITranslation();
+    const nameOf = useFoundName();
+    const rejected = marks.filter(
+        (mark) => editor.rejectedIds.includes(mark.id) && statusOf(mark) === 'rejected' && mark.redaction?.foundBy,
+    );
+    const isAnyLeft = marks.some((mark) => statusOf(mark) === 'proposed' && mark.redaction?.foundBy);
+    if (rejected.length === 0 || !isAnyLeft) return null;
+    const names = new Set(
+        rejected.map((mark) => {
+            const name = nameOf(mark) ?? mark.reason;
+            const page = t('pdf.pageNumber', { pageNumber: mark.page });
+            return name ? `“${name}”` : page;
+        }),
+    );
+    return (
+        <Button
+            variant="outline"
+            size="xs"
+            className="h-auto self-start text-start whitespace-normal"
+            onClick={() => {
+                onAsk(t('pdf.similarRequest', { names: [...names].slice(0, NAMES_ASKED).join(', ') }));
+                editor.forgetRejected();
+                listRef.current?.focus();
+            }}
+        >
+            <Bot />
+            {t('pdf.withdrawSimilar')}
+        </Button>
     );
 }
 
@@ -491,14 +628,17 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
         proposed: { text: t('pdf.toDecide'), className: 'text-attention' },
         accepted: { text: t('pdf.accepted'), className: 'text-success' },
         rejected: { text: t('pdf.rejected'), className: 'text-muted' },
+        withdrawn: { text: t('pdf.withdrawn'), className: 'text-muted' },
     };
-    const decisions: { status: PdfRedactionStatus; text: string; Icon: typeof Check }[] =
+    const isWithdrawn = status === 'withdrawn';
+    const undo = isWithdrawn ? t('pdf.proposeAgain') : t('pdf.takeBack');
+    const decisions: { status: Exclude<PdfRedactionStatus, 'withdrawn'>; text: string; Icon: typeof Check }[] =
         status === 'proposed'
             ? [
                   { status: 'accepted', text: t('pdf.accept'), Icon: Check },
                   { status: 'rejected', text: t('pdf.reject'), Icon: X },
               ]
-            : [{ status: 'proposed', text: t('pdf.takeBack'), Icon: RotateCcw }];
+            : [{ status: 'proposed', text: undo, Icon: RotateCcw }];
     return (
         <li
             ref={itemRef}
@@ -611,30 +751,36 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
                 {redaction?.decidedBy && <UserInfo userRef={redaction.decidedBy} showTitle size="sm" />}
                 {redaction?.decidedAt && <span>{formatDateTime(redaction.decidedAt, SHORT_DATE)}</span>}
             </div>
-            {redaction?.canDecide && editor.annotations?.redactions?.onDecide && (
-                <div className="-ms-1.5 flex flex-wrap gap-1">
-                    {decisions.map(({ status: next, text, Icon }, index) => (
-                        <Button
-                            // The first one stays the same button, and keeps the focus.
-                            key={index}
-                            ref={index === 0 ? decideRef : undefined}
-                            variant="ghost"
-                            size="xs"
-                            aria-label={label(text)}
-                            aria-disabled={isHeldBack}
-                            onClick={async () => {
-                                if (isHeldBack) return;
-                                setIsDeciding(true);
-                                await editor.decide([mark], next);
-                                setIsDeciding(false);
-                            }}
-                        >
-                            <Icon />
-                            {text}
-                        </Button>
-                    ))}
-                </div>
+            {isWithdrawn && redaction?.withdrawnBecause && (
+                <p dir="auto" className="text-xs text-muted wrap-anywhere">
+                    {redaction.withdrawnBecause}
+                </p>
             )}
+            {(isWithdrawn ? redaction?.canRestore : redaction?.canDecide) &&
+                editor.annotations?.redactions?.onDecide && (
+                    <div className="-ms-1.5 flex flex-wrap gap-1">
+                        {decisions.map(({ status: next, text, Icon }, index) => (
+                            <Button
+                                // The first one stays the same button, and keeps the focus.
+                                key={index}
+                                ref={index === 0 ? decideRef : undefined}
+                                variant="ghost"
+                                size="xs"
+                                aria-label={label(text)}
+                                aria-disabled={isHeldBack}
+                                onClick={async () => {
+                                    if (isHeldBack) return;
+                                    setIsDeciding(true);
+                                    await editor.decide([mark], next);
+                                    setIsDeciding(false);
+                                }}
+                            >
+                                <Icon />
+                                {text}
+                            </Button>
+                        ))}
+                    </div>
+                )}
         </li>
     );
 }

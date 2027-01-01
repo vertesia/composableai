@@ -55,6 +55,7 @@ import { PdfPageSlider } from '../PdfPageSlider';
 import type {
     PdfAnnotation,
     PdfAnnotations,
+    PdfRedactionAssistantView,
     PdfRedactionSearch,
     PdfRedactionSearches,
     PdfRedactionStatus,
@@ -113,7 +114,12 @@ describe('the annotations of a PDF', () => {
         vi.unstubAllGlobals();
     });
 
-    function setup(given: Partial<PdfAnnotations> = {}, register = vi.fn(), wrapper = Fragment as Wrapper) {
+    function setup(
+        given: Partial<PdfAnnotations> = {},
+        register = vi.fn(),
+        wrapper = Fragment as Wrapper,
+        headerContainer?: HTMLElement,
+    ) {
         const annotations = {
             items,
             canAdd: true,
@@ -133,6 +139,7 @@ describe('the annotations of a PDF', () => {
                         currentPage={1}
                         onChange={onChange}
                         annotations={shown}
+                        headerContainer={headerContainer}
                     />
                 </ToastProvider>
             </NotificationAcknowledgementContext.Provider>
@@ -1638,6 +1645,53 @@ describe('the annotations of a PDF', () => {
         expect(screen.getByRole('region', { name: 'Annotations' })).toBeTruthy();
     });
 
+    it('shows the annotations and their tools when the user or a link asks for them', async () => {
+        const visibility = (isShown: boolean) => ({ isShown, onChange: vi.fn() });
+        const hidden = visibility(false);
+        const { annotations, show, user, view } = setupReplies({ visibility: hidden });
+        const drawn = () => view.container.querySelectorAll('rect[stroke="#123456"]').length;
+        const isThere = () => [drawn() > 0, screen.queryByRole('button', { name: 'Rectangle' }) !== null];
+        expect(isThere()).toEqual([false, false]);
+        expect(screen.queryByRole('button', { name: '4 annotations' })).toBeNull();
+        await user.click(screen.getByRole('button', { name: 'Show annotations (4)', pressed: false }));
+        expect(hidden.onChange).toHaveBeenCalledExactlyOnceWith(true);
+
+        const shown = visibility(true);
+        show({ ...annotations, visibility: shown });
+        expect(isThere()).toEqual([true, true]);
+        await openList(user);
+        await user.click(tool('Rectangle'));
+        await user.click(screen.getByRole('button', { name: 'Show annotations', pressed: true }));
+        expect(shown.onChange).toHaveBeenCalledExactlyOnceWith(false);
+        show({ ...annotations, visibility: hidden });
+        expect(screen.queryByRole('application')).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Annotations' })).toBeNull();
+        expect(annotations.onEditingChange).toHaveBeenLastCalledWith(false);
+
+        show({ ...annotations, visibility: hidden, opened: { id: 'a2' } });
+        expect(hidden.onChange).toHaveBeenCalledTimes(2);
+        show({ ...annotations, visibility: shown, opened: { id: 'a2' } });
+        const list = screen.getByRole('region', { name: 'Annotations' });
+        expect(within(list).getByRole('button', { name: 'Rectangle · Page 2' }).getAttribute('aria-current')).toBe(
+            'true',
+        );
+    });
+
+    it('draws its header in the row that the host gives, from where Escape stops a tool too', async () => {
+        const row = document.createElement('div');
+        document.body.append(row);
+        try {
+            const { user, view } = setup({}, undefined, undefined, row);
+            expect(within(view.container).queryByRole('button', { name: 'Zoom in' })).toBeNull();
+            await user.click(tool('Rectangle'));
+            within(row).getByRole('button', { name: 'Zoom in' }).focus();
+            await user.keyboard('{Escape}');
+            expect(screen.queryByRole('application')).toBeNull();
+        } finally {
+            row.remove();
+        }
+    });
+
     describe('redaction marks', () => {
         const place = { page: 1, author: 'user:1', canEdit: true, canDelete: true };
         const marks: PdfAnnotation[] = [
@@ -2128,6 +2182,76 @@ describe('the annotations of a PDF', () => {
             );
             expect(list.queryByRole('group', { name: 'Pages without text' })).toBeNull();
             list.getByText('This search read an earlier file');
+        });
+
+        describe('with an agent', () => {
+            const found = (id: string, term: string, status: PdfRedactionStatus = 'proposed'): PdfAnnotation => ({
+                ...place,
+                id,
+                shape: { type: 'redact-area', rect: [0, 0, 10, 10] },
+                redaction: { status, canDecide: true, foundBy: { term } },
+            });
+            const renderAssistant = vi.fn(({ page, selected, request }: PdfRedactionAssistantView) => (
+                <p>{`Page ${page}, mark ${selected?.id ?? 'none'}, request ${request?.text ?? 'none'}`}</p>
+            ));
+            const openWith = async (marks: PdfAnnotation[]) => {
+                const onDecide = vi.fn(async () => {});
+                const redactions = { canAdd: true, onDecide, renderAssistant };
+                const all = setupMarks({ items: marks, redactions });
+                await all.user.click(tool(`${marks.length} annotation${marks.length > 1 ? 's' : ''}`));
+                await all.user.click(tool('Redaction'));
+                return { ...all, onDecide, redactions, list: within(marksList()) };
+            };
+
+            it('opens the conversation on demand, which knows the page and the selected mark', async () => {
+                const { user, list } = await openWith([marks[0]]);
+                expect(renderAssistant).not.toHaveBeenCalled();
+                await user.click(screen.getByRole('button', { name: 'Redact with an agent' }));
+                const chat = within(screen.getByRole('region', { name: 'Redact with an agent' }));
+                chat.getByText('Page 1, mark none, request none');
+                await user.click(list.getByRole('button', { name: /^Go to the redaction mark/ }));
+                chat.getByText('Page 1, mark m1, request none');
+                await user.click(screen.getByRole('button', { name: 'Redact with an agent' }));
+                // Hidden, and still there: it has what the user writes, and hears what the agent changes.
+                expect(screen.queryByRole('region', { name: 'Redact with an agent' })?.className ?? 'hidden').toMatch(
+                    /hidden/,
+                );
+                screen.getByText('Page 1, mark m1, request none');
+                await user.click(tool('1 annotation'));
+                screen.getByText('Page 1, mark m1, request none');
+            });
+
+            it('asks it to withdraw what is like the marks that the user rejected', async () => {
+                const acme = found('a1', 'Acme');
+                const { user, annotations, show, onDecide, redactions, list } = await openWith([
+                    acme,
+                    found('b1', 'Initech'),
+                ]);
+                const ask = { name: 'Ask the agent to withdraw similar marks' };
+                expect(list.queryByRole('button', ask)).toBeNull();
+                onDecide.mockImplementationOnce(async () => {
+                    const items = [found('a1', 'Acme', 'rejected'), found('b1', 'Initech')];
+                    act(() => show({ ...annotations, redactions, items }));
+                });
+                await user.click(list.getAllByRole('button', { name: /^Reject:/ })[0]);
+                await user.click(list.getByRole('button', ask));
+                screen.getByText(/request I rejected these marks: “Acme”\. Withdraw the other marks/);
+                expect(list.queryByRole('button', ask)).toBeNull();
+                expect(document.activeElement).not.toBe(document.body);
+            });
+
+            it('shows what it withdrew and why, and lets the user propose it again', async () => {
+                const withdrawn = found('w1', 'Acme', 'withdrawn');
+                const redaction = { status: 'withdrawn' as const, withdrawnBecause: 'Keep the companies' };
+                const { user, onDecide, list } = await openWith([
+                    { ...withdrawn, redaction: { ...withdrawn.redaction, ...redaction, canRestore: true } },
+                    { ...found('w2', 'Initech'), redaction },
+                ]);
+                await user.click(list.getByRole('button', { name: 'Withdrawn (2)' }));
+                expect(list.getAllByText('Keep the companies')).toHaveLength(2);
+                await user.click(list.getByRole('button', { name: /^Propose again/ }));
+                expect(onDecide).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ id: 'w1' })], 'proposed');
+            });
         });
 
         describe('that a search found', () => {

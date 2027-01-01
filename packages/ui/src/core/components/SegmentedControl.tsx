@@ -50,7 +50,7 @@ export function SegmentedOption({ checked, title, onClick, disabled, children }:
             aria-label={title}
             onClick={onClick}
             disabled={disabled}
-            className="flex cursor-pointer items-center justify-center rounded-sm px-3 py-1 font-medium text-muted text-sm hover:text-foreground disabled:cursor-default disabled:opacity-50 group-data-[size=sm]/segmented:px-2 group-data-[size=sm]/segmented:py-0 group-data-[size=sm]/segmented:text-xs aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-xs"
+            className="flex cursor-pointer items-center justify-center rounded-sm px-3 py-1 font-medium text-foreground/80 text-sm hover:text-foreground disabled:cursor-default disabled:opacity-50 group-data-[size=sm]/segmented:px-2 group-data-[size=sm]/segmented:py-0 group-data-[size=sm]/segmented:text-xs aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-xs"
         >
             {children}
         </button>
