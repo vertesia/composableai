@@ -2098,6 +2098,8 @@
     "pdf.patternPhone": "Phone numbers",
     "pdf.patternUsSsn": "US social security numbers",
     "pdf.publish": "Publish",
+    "pdf.publishReply": "Publish the reply",
+    "pdf.replyPublished": "Reply published",
     "pdf.redactArea": "Mark an area to redact",
     "pdf.redactAreaHelp": "Drag over what to redact, or click two opposite corners.",
     "pdf.redactionAccepted": "Redaction mark accepted",

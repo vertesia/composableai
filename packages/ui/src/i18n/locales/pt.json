@@ -2134,6 +2134,8 @@
     "pdf.patternPhone": "Números de telefone",
     "pdf.patternUsSsn": "Números da segurança social dos EUA",
     "pdf.publish": "Publicar",
+    "pdf.publishReply": "Publicar a resposta",
+    "pdf.replyPublished": "Resposta publicada",
     "pdf.redactArea": "Marcar uma área para tarjar",
     "pdf.redactAreaHelp": "Arraste sobre o que deve ser tarjado, ou clique em dois cantos opostos.",
     "pdf.redactionAccepted": "Marca de tarja aceita",

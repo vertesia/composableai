@@ -672,6 +672,11 @@ export function useAnnotationEditor(
                 await annotations?.onPublish?.(annotation);
                 setMessage(t('pdf.annotationPublished'));
             }),
+        publishReply: (annotation: PdfAnnotation, reply: PdfAnnotationReply) =>
+            save(async () => {
+                await annotations?.onPublishReply?.(annotation, reply);
+                setMessage(t('pdf.replyPublished'));
+            }),
         /** Returns whether it was saved. */
         resolve: (annotation: PdfAnnotation, isResolved: boolean) =>
             save(async () => {

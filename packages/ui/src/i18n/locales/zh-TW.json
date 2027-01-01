@@ -2098,6 +2098,8 @@
     "pdf.patternPhone": "電話號碼",
     "pdf.patternUsSsn": "美國社會安全號碼",
     "pdf.publish": "發佈",
+    "pdf.publishReply": "發佈回覆",
+    "pdf.replyPublished": "已發佈回覆",
     "pdf.redactArea": "標記要塗黑的區域",
     "pdf.redactAreaHelp": "在要塗黑的內容上拖曳，或點按兩個對角。",
     "pdf.redactionAccepted": "已接受塗黑標記",

@@ -2134,6 +2134,8 @@
     "pdf.patternPhone": "Números de teléfono",
     "pdf.patternUsSsn": "Números de la seguridad social de EE. UU.",
     "pdf.publish": "Publicar",
+    "pdf.publishReply": "Publicar la respuesta",
+    "pdf.replyPublished": "Respuesta publicada",
     "pdf.redactArea": "Marcar una zona para censurar",
     "pdf.redactAreaHelp": "Arrastre sobre lo que se debe censurar, o haga clic en dos esquinas opuestas.",
     "pdf.redactionAccepted": "Marca de censura aceptada",

@@ -309,11 +309,10 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     useFocusAfter(isReplying, replyRef);
     useFocusAfter(isDraft, editRef);
     const [isResolving, setIsResolving] = useState(false);
-    const [isPublishing, setIsPublishing] = useState(false);
     // What is being written on it could not be saved once it is resolved.
     const isHeldBack = !isResolved && (isEdited || written !== undefined);
     // What everyone would see is not saved yet.
-    const isPublishable = !isPublishing && !isHeldBack && !editor.isUnsaved && !editor.isMoving;
+    const isPublishable = !isHeldBack && !editor.isUnsaved && !editor.isMoving;
 
     const name = useAnnotationName()(annotation);
     const color = annotation.color ?? (shape.type === 'other' ? undefined : DEFAULT_COLORS[shape.type]);
@@ -466,26 +465,11 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                 />
             )}
             {isDraft && (
-                <div className="flex flex-wrap items-center gap-x-2">
-                    <span className="text-xs text-attention">{t('pdf.draft')}</span>
-                    {canEdit && editor.annotations?.onPublish && (
-                        <Button
-                            variant="outline"
-                            size="xs"
-                            aria-label={label(t('pdf.publish'))}
-                            // It keeps the focus: a button that is off would lose it.
-                            aria-disabled={!isPublishable}
-                            onClick={async () => {
-                                if (!isPublishable) return;
-                                setIsPublishing(true);
-                                await editor.publish(annotation);
-                                setIsPublishing(false);
-                            }}
-                        >
-                            {t('pdf.publish')}
-                        </Button>
-                    )}
-                </div>
+                <DraftStatus
+                    label={label(t('pdf.publish'))}
+                    isPublishable={isPublishable}
+                    onPublish={canEdit && editor.annotations?.onPublish ? () => editor.publish(annotation) : undefined}
+                />
             )}
             {isResolved && (
                 <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted wrap-anywhere">
@@ -533,6 +517,42 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     );
 }
 
+interface DraftStatusProps {
+    /** Of the button. */
+    label: string;
+    isPublishable: boolean;
+    /** Absent when the user cannot publish it. */
+    onPublish?: () => Promise<unknown>;
+}
+
+function DraftStatus({ label, isPublishable, onPublish }: DraftStatusProps) {
+    const { t } = useUITranslation();
+    const [isPublishing, setIsPublishing] = useState(false);
+    const isOff = isPublishing || !isPublishable;
+    return (
+        <div className="flex flex-wrap items-center gap-x-2">
+            <span className="text-xs text-attention">{t('pdf.draft')}</span>
+            {onPublish && (
+                <Button
+                    variant="outline"
+                    size="xs"
+                    aria-label={label}
+                    // It keeps the focus: a button that is off would lose it.
+                    aria-disabled={isOff}
+                    onClick={async () => {
+                        if (isOff) return;
+                        setIsPublishing(true);
+                        await onPublish();
+                        setIsPublishing(false);
+                    }}
+                >
+                    {t('pdf.publish')}
+                </Button>
+            )}
+        </div>
+    );
+}
+
 interface ReplyItemProps {
     editor: AnnotationEditor;
     annotation: PdfAnnotation;
@@ -544,10 +564,12 @@ interface ReplyItemProps {
 
 function ReplyItem({ editor, annotation, reply, label, onDelete }: ReplyItemProps) {
     const { t } = useUITranslation();
-    const { text, mentions, author, createdAt, importedFrom, isEdited, canEdit, canDelete } = reply;
+    const { text, mentions, author, createdAt, importedFrom, isEdited, isDraft = false, canEdit, canDelete } = reply;
     const isWritten = editor.writtenReply?.annotationId === annotation.id && editor.writtenReply.reply?.id === reply.id;
     const editRef = useRef<HTMLButtonElement>(null);
     useFocusAfter(isWritten, editRef);
+    useFocusAfter(isDraft, editRef);
+    const canPublish = canEdit && !annotation.isResolved && editor.annotations?.onPublishReply;
     return (
         <li className="flex flex-col gap-1">
             <div className="flex items-start gap-1">
@@ -598,6 +620,14 @@ function ReplyItem({ editor, annotation, reply, label, onDelete }: ReplyItemProp
                 />
             ) : (
                 <CommentText text={text} mentions={mentions} />
+            )}
+            {isDraft && (
+                <DraftStatus
+                    label={label(t('pdf.publishReply'))}
+                    // What everyone would see is not saved yet.
+                    isPublishable={!isWritten && !editor.isUnsaved}
+                    onPublish={canPublish ? () => editor.publishReply(annotation, reply) : undefined}
+                />
             )}
         </li>
     );

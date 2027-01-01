@@ -2350,6 +2350,8 @@
     "pdf.patternPhone": "أرقام الهواتف",
     "pdf.patternUsSsn": "أرقام الضمان الاجتماعي الأمريكية",
     "pdf.publish": "نشر",
+    "pdf.publishReply": "نشر الرد",
+    "pdf.replyPublished": "تم نشر الرد",
     "pdf.redactArea": "تحديد منطقة لحجبها",
     "pdf.redactAreaHelp": "اسحب فوق ما يجب حجبه، أو انقر على زاويتين متقابلتين.",
     "pdf.redactionAccepted": "قُبلت علامة الحجب",

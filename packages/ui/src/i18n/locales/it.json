@@ -2134,6 +2134,8 @@
     "pdf.patternPhone": "Numeri di telefono",
     "pdf.patternUsSsn": "Numeri di previdenza sociale statunitensi",
     "pdf.publish": "Pubblica",
+    "pdf.publishReply": "Pubblica la risposta",
+    "pdf.replyPublished": "Risposta pubblicata",
     "pdf.redactArea": "Contrassegna un’area da oscurare",
     "pdf.redactAreaHelp": "Trascina su ciò che va oscurato, o fai clic su due angoli opposti.",
     "pdf.redactionAccepted": "Segno di oscuramento accettato",

@@ -2098,6 +2098,8 @@
     "pdf.patternPhone": "Telefon numaraları",
     "pdf.patternUsSsn": "ABD sosyal güvenlik numaraları",
     "pdf.publish": "Yayınla",
+    "pdf.publishReply": "Yanıtı yayınla",
+    "pdf.replyPublished": "Yanıt yayınlandı",
     "pdf.redactArea": "Karartılacak alanı işaretle",
     "pdf.redactAreaHelp": "Karartılacak yerin üzerinde sürükleyin veya karşılıklı iki köşeye tıklayın.",
     "pdf.redactionAccepted": "Karartma işareti kabul edildi",
