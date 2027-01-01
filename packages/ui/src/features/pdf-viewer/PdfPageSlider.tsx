@@ -19,6 +19,7 @@ import { AnnotationPanel } from './annotations/AnnotationPanel.js';
 import { AnnotationListButton, AnnotationToolbar } from './annotations/AnnotationToolbar.js';
 import type { PdfAnnotations } from './annotations/types.js';
 import { useAnnotationEditor } from './annotations/useAnnotationEditor.js';
+import { usePagesSeen } from './annotations/usePagesSeen.js';
 import { PdfThumbnailList } from './PdfPageRenderer';
 import type { PdfPageLayout, PdfViewRotation } from './pageLayout';
 
@@ -185,6 +186,9 @@ export function PdfPageSlider({
 
     // Where PdfThumbnailList places the pages: none until the PDF has loaded.
     const layoutRef = useRef<PdfPageLayout | null>(null);
+    // Only while the user looks at the marks: reading the document is not reviewing it.
+    const redactions = editor.isListOpen && editor.listsRedactions ? annotations?.redactions : undefined;
+    usePagesSeen(scrollContainerRef, layoutRef, redactions?.pagesSeen, redactions?.onPagesSeen);
     // Where the view is. Not read from the browser, which moves it by itself when the pages get shorter, and which does
     // not bring the last page to the top.
     const topRef = useRef(0);

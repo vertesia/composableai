@@ -216,6 +216,15 @@ export interface PdfRedactions {
     searches?: PdfRedactionSearches;
     /** Accepts or rejects marks, or takes the decisions back. */
     onDecide?: (marks: PdfAnnotation[], status: PdfRedactionStatus) => Promise<unknown>;
+    /** The pages that the user opened. With them, the list of marks tells how many are left. */
+    pagesSeen?: number[];
+    /**
+     * Called while the list of marks is open, with the pages that were in view for a moment and are not in `pagesSeen`.
+     * It is called again with the same ones until they are.
+     */
+    onPagesSeen?: (pages: number[]) => void;
+    /** Gives the user the log of the marks and of their decisions, as a file. */
+    onDownloadLog?: () => Promise<unknown>;
 }
 
 /**

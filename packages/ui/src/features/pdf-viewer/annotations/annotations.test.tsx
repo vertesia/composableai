@@ -1429,6 +1429,39 @@ describe('the annotations of a PDF', () => {
             });
         });
 
+        it('accepts at once the marks that must go, and leaves those to weigh', async () => {
+            const found = (id: string, level: 'must' | 'judgement', status: 'proposed' | 'rejected' = 'proposed') => ({
+                ...marks[0],
+                id,
+                redaction: { status, canDecide: true, foundBy: { term: id, level } },
+            });
+            const first = found('f1', 'must');
+            const second = found('f2', 'must');
+            const { user, onDecide } = setupMarks({
+                items: [...items, marks[0], first, found('f3', 'judgement'), found('f4', 'must', 'rejected'), second],
+            });
+            await user.click(tool('9 annotations'));
+            await user.click(tool('Redaction'));
+            await user.click(within(marksList()).getByRole('button', { name: 'Accept all that must go (2)' }));
+            expect(onDecide).toHaveBeenCalledExactlyOnceWith([first, second], 'accepted');
+        });
+
+        it('tells how many pages are left to open, goes to the next one, and gives the log', async () => {
+            const { user, annotations, onChange, show } = setupMarks();
+            const onDownloadLog = vi.fn(async () => {});
+            const redactions = { canAdd: true, pagesSeen: [1], onDownloadLog };
+            show({ ...annotations, redactions });
+            const list = await openMarks(user);
+            act(() => pdf.onRead(2));
+            within(list).getByText('Pages you have not opened: 1');
+            await user.click(within(list).getByRole('button', { name: 'Go to the next one' }));
+            expect(onChange).toHaveBeenLastCalledWith(2);
+            await user.click(within(list).getByRole('button', { name: 'Download the redaction log' }));
+            expect(onDownloadLog).toHaveBeenCalledOnce();
+            show({ ...annotations, redactions: { ...redactions, pagesSeen: [1, 2] } });
+            within(list).getByText('You have opened every page.');
+        });
+
         it('marks all of a page while a mark gets another place', async () => {
             const { user, annotations } = setupMarks();
             const list = await openMarks(user);

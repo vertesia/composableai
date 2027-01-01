@@ -1,7 +1,7 @@
-import { Button, cn, DeleteModal } from '@vertesia/ui/core';
+import { Button, cn, DeleteModal, errorMessage, useToast } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
-import { Check, ChevronDown, ChevronRight, LocateFixed, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronRight, Download, LocateFixed, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { UserInfo } from '../../user/index.js';
 import { AnnotationForm, ReasonField } from './AnnotationForm.js';
 import { actionsClass, Byline, CommentText, SHORT_DATE, useAnnotationName } from './AnnotationParts.js';
@@ -15,6 +15,8 @@ interface RedactionListProps {
     editor: AnnotationEditor;
     onShowPage: (page: number) => void;
     currentPage: number;
+    /** Once the PDF is read. */
+    pageCount?: number;
     className?: string;
 }
 
@@ -28,7 +30,7 @@ const foundKeyOf = ({ redaction }: PdfAnnotation) => {
 };
 
 /** What someone wants removed from the document, in the order of its pages, to decide on each. */
-export function RedactionList({ editor, onShowPage, currentPage, className }: RedactionListProps) {
+export function RedactionList({ editor, onShowPage, currentPage, pageCount, className }: RedactionListProps) {
     const { t } = useUITranslation();
     const { redactions } = editor.annotations ?? {};
     const listRef = useRef<HTMLElement>(null);
@@ -132,6 +134,17 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
             {redactions?.searches && (redactions.searches.onStart || redactions.searches.latest) && (
                 <RedactionSearchPanel editor={editor} searches={redactions.searches} onShowPage={onShowPage} />
             )}
+            {redactions?.pagesSeen && pageCount !== undefined && (
+                <PagesToOpen
+                    pagesSeen={redactions.pagesSeen}
+                    pageCount={pageCount}
+                    currentPage={currentPage}
+                    onShowPage={onShowPage}
+                    listRef={listRef}
+                />
+            )}
+            {redactions?.onDownloadLog && <LogButton onDownload={redactions.onDownloadLog} />}
+            {redactions?.onDecide && <AcceptMust editor={editor} marks={marks} listRef={listRef} />}
             {marks.length > 0 ? (
                 <div className="flex flex-wrap gap-1">
                     {filters.map(({ status, label }) => (
@@ -184,6 +197,105 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
                 }}
             />
         </section>
+    );
+}
+
+interface PagesToOpenProps {
+    pagesSeen: number[];
+    pageCount: number;
+    currentPage: number;
+    onShowPage: (page: number) => void;
+    /** Gets the focus once the button is gone. */
+    listRef: RefObject<HTMLElement | null>;
+}
+
+/** The pages that the user still has to look at: one without any mark can have what nobody and nothing found. */
+function PagesToOpen({ pagesSeen, pageCount, currentPage, onShowPage, listRef }: PagesToOpenProps) {
+    const { t } = useUITranslation();
+    const seen = new Set(pagesSeen);
+    const left = Array.from({ length: pageCount }, (_, index) => index + 1).filter((page) => !seen.has(page));
+    useFocusAfter(left.length > 0, listRef);
+    const next = left.find((page) => page > currentPage) ?? left[0];
+    return (
+        <div className="flex flex-col gap-1 text-xs">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {/* Always the same element, so that each change is read out. */}
+                <span role="status" className={cn(left.length === 0 && 'text-success')}>
+                    {left.length === 0 ? t('pdf.allPagesOpened') : t('pdf.pagesNotOpened', { number: left.length })}
+                </span>
+                {left.length > 0 && (
+                    <Button variant="outline" size="xs" onClick={() => onShowPage(next)}>
+                        {t('pdf.nextPageNotOpened')}
+                    </Button>
+                )}
+            </div>
+            {left.length > 0 && <p className="text-muted">{t('pdf.pagesOpenedHelp')}</p>}
+        </div>
+    );
+}
+
+function LogButton({ onDownload }: { onDownload: () => Promise<unknown> }) {
+    const { t } = useUITranslation();
+    const toast = useToast();
+    const [isBusy, setIsBusy] = useState(false);
+    const download = async () => {
+        if (isBusy) return;
+        setIsBusy(true);
+        try {
+            await onDownload();
+        } catch (error: unknown) {
+            toast({ title: t('pdf.redactionLogNotDownloaded'), description: errorMessage(error), status: 'error' });
+        }
+        setIsBusy(false);
+    };
+    return (
+        <Button
+            variant="ghost"
+            size="xs"
+            className="h-auto self-start text-start whitespace-normal"
+            aria-disabled={isBusy}
+            onClick={download}
+        >
+            <Download />
+            {t('pdf.downloadRedactionLog')}
+        </Button>
+    );
+}
+
+interface AcceptMustProps {
+    editor: AnnotationEditor;
+    marks: PdfAnnotation[];
+    /** Gets the focus once the button is gone. */
+    listRef: RefObject<HTMLElement | null>;
+}
+
+/** Accepts at once what a rule says always goes. What someone has to weigh is decided one group at a time. */
+function AcceptMust({ editor, marks, listRef }: AcceptMustProps) {
+    const { t } = useUITranslation();
+    const [isDeciding, setIsDeciding] = useState(false);
+    useFocusAfter(isDeciding, listRef);
+    const toAccept = marks.filter(
+        (mark) =>
+            statusOf(mark) === 'proposed' && mark.redaction?.foundBy?.level === 'must' && mark.redaction.canDecide,
+    );
+    if (toAccept.length === 0) return null;
+    const isHeldBack = isDeciding || editor.isMoving || toAccept.some(({ id }) => id === editor.editedId);
+    return (
+        <Button
+            variant="outline"
+            size="xs"
+            className="h-auto self-start text-start whitespace-normal"
+            aria-disabled={isHeldBack}
+            onClick={async () => {
+                if (isHeldBack) return;
+                setIsDeciding(true);
+                await editor.decide(toAccept, 'accepted');
+                setIsDeciding(false);
+            }}
+        >
+            <Check />
+            {t('pdf.acceptMust', { number: toAccept.length })}
+        </Button>
     );
 }
 
