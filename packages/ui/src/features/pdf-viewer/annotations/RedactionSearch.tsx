@@ -177,7 +177,7 @@ function SearchState({ editor, search, onShowPage }: SearchStateProps) {
     };
     const isIncomplete = search?.status === 'done' && search.pagesToCheck.some(({ why }) => why === 'not_judged');
     const states = {
-        running: t('pdf.searching'),
+        running: search?.pagesRechecked === undefined ? t('pdf.searching') : t('pdf.searchingNames'),
         // A search that skipped a page must not look finished.
         done: isIncomplete ? t('pdf.searchIncomplete') : t('pdf.searchDone'),
         cancelled: t('pdf.searchStopped'),
@@ -198,9 +198,10 @@ function SearchState({ editor, search, onShowPage }: SearchStateProps) {
                 </p>
                 {isRunning && search.pageCount !== undefined && (
                     <span className="text-muted">
-                        {search.pagesRechecked === undefined
-                            ? t('pdf.searchPages', { number: search.pagesRead, total: search.pageCount })
-                            : t('pdf.searchPagesAgain', { number: search.pagesRechecked, total: search.pageCount })}
+                        {t('pdf.searchPages', {
+                            number: search.pagesRechecked ?? search.pagesRead,
+                            total: search.pageCount,
+                        })}
                     </span>
                 )}
                 {isRunning && search.canStop && editor.annotations?.redactions?.searches?.onStop && (

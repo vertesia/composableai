@@ -1664,7 +1664,8 @@ describe('the annotations of a PDF', () => {
             const latest: PdfRedactionSearch = { ...searchDone, status: 'running', pagesRechecked: 1, pagesToCheck };
             const { user, annotations, show } = setupMarks(withSearches({ latest }));
             const list = within(await openMarks(user));
-            list.getByText('Looking for the names found: 1 of 3 pages');
+            expect(list.getByRole('status').textContent).toBe('Looking for the names found…');
+            list.getByText('1 of 3 pages read');
             show({ ...annotations, ...withSearches({ latest: { ...latest, status: 'done' } }) });
             expect(list.getByRole('status').textContent).toBe('The search has ended, but it is incomplete');
             within(list.getByRole('group', { name: 'Pages that the AI did not judge' })).getByText('Page 2');
