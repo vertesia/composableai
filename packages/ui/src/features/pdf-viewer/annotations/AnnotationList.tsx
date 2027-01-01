@@ -395,7 +395,11 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
             {quote && (
                 <blockquote
                     dir="auto"
-                    className="line-clamp-3 border-s-2 border-border ps-2 text-xs text-muted wrap-anywhere"
+                    className={cn(
+                        'border-s-2 border-border ps-2 text-xs text-muted wrap-anywhere',
+                        // The whole of it once the card is chosen, which not every card can be.
+                        canShow && !isSelected && !isEdited && 'line-clamp-3',
+                    )}
                 >
                     {quote}
                 </blockquote>
