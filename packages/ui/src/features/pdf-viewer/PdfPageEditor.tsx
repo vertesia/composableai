@@ -59,7 +59,7 @@ function FileEditor({ pdfUrl, ...props }: PdfPageEditorProps) {
     const [pageCount, setPageCount] = useState(0);
     return (
         // react-pdf puts a block around the pages: without it, only the grid scrolls.
-        <div className={cn('flex min-h-0 flex-col [&>.react-pdf\\_\\_Document]:contents', props.className)}>
+        <div className={cn('flex min-h-0 flex-col *:contents', props.className)}>
             <SharedPdfProvider pdfUrl={pdfUrl} onLoadSuccess={setPageCount}>
                 {() => pageCount > 0 && <PageGrid key={pageCount} pageCount={pageCount} {...props} />}
             </SharedPdfProvider>
