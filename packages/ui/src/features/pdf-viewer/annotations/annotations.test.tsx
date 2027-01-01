@@ -1216,6 +1216,17 @@ describe('the annotations of a PDF', () => {
         expect(screen.getByText('Annotation resolved')).toBeTruthy();
     });
 
+    it('shows who reopened an annotation, until it is resolved again', async () => {
+        const { user, annotations, show } = setupReplies();
+        const list = await openList(user);
+        const reopened = { reopenedBy: 'agent:a:p:1:user:7', reopenedAt: '2026-12-31T13:00:00Z' };
+        show({ ...annotations, items: talked(reopened) });
+        expect(within(list).getByText('Reopened').nextElementSibling?.textContent).toBe(reopened.reopenedBy);
+        show({ ...annotations, items: talked({ ...reopened, isResolved: true }) });
+        await user.click(screen.getByRole('button', { name: 'Show resolved (1)' }));
+        expect(within(list).queryByText('Reopened')).toBeNull();
+    });
+
     it('shows a resolved annotation only when the user asks for it', async () => {
         const { user, annotations, show, view, onResolve } = setupReplies();
         const list = await openList(user);
@@ -1530,6 +1541,18 @@ describe('the annotations of a PDF', () => {
             await user.click(await screen.findByRole('option', { name: /Bob/ }));
             expect(await screen.findByText('This person cannot open the document')).toBeTruthy();
             expect(logged).toHaveBeenCalled();
+        });
+
+        it('shows who assigned it, when it was someone else', async () => {
+            const agent = 'agent:a:p:1:user:u1';
+            const { user, annotations, show } = setupAssign({
+                items: talked({ assignee: 'user:u2', assignedBy: 'user:u2' }),
+            });
+            const list = await openList(user);
+            expect(within(list).getByText('Assigned to')).toBeTruthy();
+            expect(within(list).queryByText('by')).toBeNull();
+            show({ ...annotations, items: talked({ assignee: 'user:u2', assignedBy: agent }) });
+            expect(within(list).getByText('by').nextElementSibling?.textContent).toBe(agent);
         });
 
         it('cannot be changed once it is resolved, nor where the user or the host cannot', async () => {

@@ -127,8 +127,12 @@ export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
     isResolved?: boolean;
     resolvedBy?: string;
     resolvedAt?: string;
+    /** Who opened it again after it was resolved. */
+    reopenedBy?: string;
+    reopenedAt?: string;
     /** The ref of the user who is asked to deal with it, as `user:<id>`. */
     assignee?: string;
+    assignedBy?: string;
     assignedAt?: string;
     /** Whether the user can reply to it, assign it, resolve it and reopen it, where the host has these callbacks. */
     canReply?: boolean;
