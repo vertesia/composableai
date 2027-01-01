@@ -1239,6 +1239,8 @@
     "pdf.reply": "Yanıtla",
     "pdf.replyAdded": "Yanıt eklendi",
     "pdf.replyChanged": "Yanıt değiştirildi",
+    "pdf.replyCount_one": "{{count}} yanıt",
+    "pdf.replyCount_other": "{{count}} yanıt",
     "pdf.replyDeleted": "Yanıt silindi",
     "pdf.replyNotSaved": "Yanıt kaydedilmedi",
     "pdf.writeReply": "Yanıt yaz",

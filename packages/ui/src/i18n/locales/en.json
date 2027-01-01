@@ -950,6 +950,8 @@
     "pdf.reply": "Reply",
     "pdf.replyAdded": "Reply added",
     "pdf.replyChanged": "Reply changed",
+    "pdf.replyCount_one": "{{count}} reply",
+    "pdf.replyCount_other": "{{count}} replies",
     "pdf.replyDeleted": "Reply deleted",
     "pdf.replyNotSaved": "The reply was not saved",
     "pdf.writeReply": "Write a reply",

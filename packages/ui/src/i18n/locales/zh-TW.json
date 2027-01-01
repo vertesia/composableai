@@ -1239,6 +1239,8 @@
     "pdf.reply": "回覆",
     "pdf.replyAdded": "已新增回覆",
     "pdf.replyChanged": "已變更回覆",
+    "pdf.replyCount_one": "{{count}} 則回覆",
+    "pdf.replyCount_other": "{{count}} 則回覆",
     "pdf.replyDeleted": "已刪除回覆",
     "pdf.replyNotSaved": "回覆未儲存",
     "pdf.writeReply": "撰寫回覆",

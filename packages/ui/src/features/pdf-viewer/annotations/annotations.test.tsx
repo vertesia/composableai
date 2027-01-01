@@ -1659,7 +1659,10 @@ describe('the annotations of a PDF', () => {
         const shown = visibility(true);
         show({ ...annotations, visibility: shown });
         expect(isThere()).toEqual([true, true]);
-        await openList(user);
+        // The list opens with them, and the user can close it.
+        expect(screen.getByRole('region', { name: 'Annotations' })).toBeTruthy();
+        await user.click(screen.getByRole('button', { name: '4 annotations' }));
+        expect(screen.queryByRole('region', { name: 'Annotations' })).toBeNull();
         await user.click(tool('Rectangle'));
         await user.click(screen.getByRole('button', { name: 'Show annotations', pressed: true }));
         expect(shown.onChange).toHaveBeenCalledExactlyOnceWith(false);
@@ -1675,6 +1678,115 @@ describe('the annotations of a PDF', () => {
         expect(within(list).getByRole('button', { name: 'Rectangle · Page 2' }).getAttribute('aria-current')).toBe(
             'true',
         );
+    });
+
+    it('tells what an annotation says while the mouse rests on it', async () => {
+        const replies = [{ id: 'r1', text: 'Agreed' }];
+        const beside: PdfAnnotation = {
+            ...items[0],
+            id: 'b2',
+            text: 'Beside',
+            shape: { type: 'square', rect: [240, 100, 280, 200] },
+        };
+        const { user } = setup({ items: [{ ...items[0], replies }, ...items.slice(1), beside] });
+        const page = screen.getByTestId('page-2');
+        const move = (x: number, y: number, init = {}) =>
+            fireEvent.pointerMove(page, { pointerType: 'mouse', buttons: 0, clientX: x, clientY: y, ...init });
+        const card = () => screen.queryByRole('tooltip');
+        const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+
+        // Neither a finger nor a pressed mouse, nor a place without an annotation.
+        move(150, 250, { pointerType: 'touch' });
+        move(150, 250, { buttons: 1 });
+        move(10, 10);
+        await wait(350);
+        expect(card()).toBeNull();
+
+        move(150, 250);
+        expect(card()).toBeNull();
+        const shown = await screen.findByRole('tooltip');
+        for (const text of ['Rectangle · Page 2', 'Name of user:1', 'Why this price?', '1 reply'])
+            expect(shown.textContent).toContain(text);
+        expect(shown.contains(document.activeElement)).toBe(false);
+
+        // The pointer can go to the card, however slowly, and the card closes once it left both.
+        shown.getBoundingClientRect = () => new DOMRect(100, 200, 100, 30);
+        move(150, 240);
+        await wait(250);
+        fireEvent.pointerMove(shown, { pointerType: 'mouse', clientX: 150, clientY: 210 });
+        await wait(250);
+        expect(card()).not.toBeNull();
+        // Another one that the pointer only crossed does not open.
+        move(260, 250);
+        move(150, 250);
+        await wait(350);
+        expect(card()?.textContent).toContain('Why this price?');
+        // One that it rests on does, also beside the way to the card.
+        shown.getBoundingClientRect = () => new DOMRect(100, 200, 180, 30);
+        move(260, 245);
+        await waitFor(() => expect(card()?.textContent).toContain('Beside'));
+        // Escape also stops the next one from opening.
+        move(150, 250);
+        await user.keyboard('{Escape}');
+        await wait(350);
+        expect(card()).toBeNull();
+        move(10, 10);
+        move(150, 250);
+        await screen.findByRole('tooltip');
+        fireEvent.pointerMove(document.body, { pointerType: 'mouse', clientX: 10, clientY: 10 });
+        await waitFor(() => expect(card()).toBeNull());
+        move(10, 10);
+        // It does not stay where its page was.
+        move(150, 250);
+        await screen.findByRole('tooltip');
+        fireEvent.scroll(screen.getByRole('button', { name: 'Zoom in' }));
+        expect(card()).not.toBeNull();
+        fireEvent.scroll(document);
+        expect(card()).toBeNull();
+        move(10, 10);
+
+        // Once per visit: Escape closes it until the pointer comes back.
+        move(150, 250);
+        await screen.findByRole('tooltip');
+        await user.keyboard('{Escape}');
+        expect(card()).toBeNull();
+        move(151, 251);
+        await wait(350);
+        expect(card()).toBeNull();
+        move(10, 10);
+        move(150, 250);
+        // Gone before it opens, also after Escape closed the last one
+        move(10, 10);
+        await wait(350);
+        expect(card()).toBeNull();
+
+        // The list, which opens with a click, has the same.
+        fireEvent.pointerDown(page, { pointerType: 'mouse', clientX: 150, clientY: 250 });
+        fireEvent.click(page, { clientX: 150, clientY: 250, detail: 1 });
+        await screen.findByRole('region', { name: 'Annotations' });
+        move(10, 10);
+        move(150, 250);
+        await wait(350);
+        expect(card()).toBeNull();
+    });
+
+    it('keeps what is being written when Escape closes the card of another annotation', async () => {
+        const { user } = setup();
+        const page = screen.getByTestId('page-2');
+        await openList(user);
+        await user.click(screen.getByRole('button', { name: 'Edit the annotation: Annotation · Page 1' }));
+        const field = await screen.findByRole('textbox', { name: 'Add a comment' });
+        await user.type(field, 'Half a');
+        fireEvent.pointerMove(page, { pointerType: 'mouse', buttons: 0, clientX: 150, clientY: 250 });
+        const card = await screen.findByRole('tooltip');
+        // A press on the card leaves the focus in the field.
+        expect(fireEvent.mouseDown(card)).toBe(false);
+        await user.keyboard('{Escape}');
+        expect(screen.queryByRole('tooltip')).toBeNull();
+        expect((field as HTMLTextAreaElement).value).toBe('Half a');
+        expect(field.isConnected).toBe(true);
+        await user.keyboard('{Escape}');
+        expect(field.isConnected).toBe(false);
     });
 
     it('draws its header in the row that the host gives, from where Escape stops a tool too', async () => {

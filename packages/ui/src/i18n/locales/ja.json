@@ -1239,6 +1239,8 @@
     "pdf.reply": "返信する",
     "pdf.replyAdded": "返信を追加しました",
     "pdf.replyChanged": "返信を変更しました",
+    "pdf.replyCount_one": "返信 {{count}} 件",
+    "pdf.replyCount_other": "返信 {{count}} 件",
     "pdf.replyDeleted": "返信を削除しました",
     "pdf.replyNotSaved": "返信は保存されませんでした",
     "pdf.writeReply": "返信を入力",

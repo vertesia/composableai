@@ -55,6 +55,8 @@ interface PdfPageSliderProps {
     compact?: boolean;
     /** Extra content to render in the header (e.g., fullscreen button) */
     headerExtra?: ReactNode;
+    /** Content at the end of the header (e.g., the button that closes full screen) */
+    headerEnd?: ReactNode;
     /** Where the header is drawn, in place of above the pages: a flex row of the host. `null` until it is there. */
     headerContainer?: HTMLElement | null;
     /**
@@ -109,6 +111,7 @@ export function PdfPageSlider({
     className,
     compact = false,
     headerExtra,
+    headerEnd,
     headerContainer,
     renderPageOverlay,
     annotations,
@@ -367,41 +370,44 @@ export function PdfPageSlider({
     const header = (
         <div
             className={clsx(
-                'flex flex-wrap items-center justify-between gap-x-2',
+                'flex items-center',
                 headerContainer === undefined ? 'border-b border-border px-2' : 'flex-auto',
                 compact ? 'min-h-8' : 'min-h-10',
             )}
         >
-            <div className="flex items-center gap-x-1">
-                <ZoomControls
-                    zoom={zoom}
-                    onZoomIn={zoomIn}
-                    onZoomOut={zoomOut}
-                    onFitToView={fitToView}
-                    canZoomIn={zoom < ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
-                    canZoomOut={zoom > ZOOM_LEVELS[0]}
-                />
-                <Button variant="ghost" size="xs" onClick={rotate} title={t('pdf.rotate')}>
-                    <RotateCw />
-                </Button>
-                {headerExtra && (
-                    <>
-                        <div className="w-px h-4 bg-border mx-1" />
-                        {headerExtra}
-                    </>
-                )}
+            <div className="flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-2">
+                <div className="flex items-center gap-x-1">
+                    <ZoomControls
+                        zoom={zoom}
+                        onZoomIn={zoomIn}
+                        onZoomOut={zoomOut}
+                        onFitToView={fitToView}
+                        canZoomIn={zoom < ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+                        canZoomOut={zoom > ZOOM_LEVELS[0]}
+                    />
+                    <Button variant="ghost" size="xs" onClick={rotate} title={t('pdf.rotate')}>
+                        <RotateCw />
+                    </Button>
+                    {headerExtra && (
+                        <>
+                            <div className="w-px h-4 bg-border mx-1" />
+                            {headerExtra}
+                        </>
+                    )}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-0.5">
+                    <Button variant="ghost" size="xs" onClick={goPrev} title={t('pdf.previousPage')}>
+                        <ChevronUp />
+                    </Button>
+                    <Button variant="ghost" size="xs" onClick={goNext} title={t('pdf.nextPage')}>
+                        <ChevronDown />
+                    </Button>
+                    <PageNavigator currentPage={currentPage} totalPages={pageCount} onChange={onChange} />
+                    {annotations?.visibility && <AnnotationVisibilityButton editor={editor} />}
+                    {annotations && editor.isShown && <AnnotationListButton editor={editor} />}
+                </div>
             </div>
-            <div className="flex flex-wrap items-center gap-x-0.5">
-                <Button variant="ghost" size="xs" onClick={goPrev} title={t('pdf.previousPage')}>
-                    <ChevronUp />
-                </Button>
-                <Button variant="ghost" size="xs" onClick={goNext} title={t('pdf.nextPage')}>
-                    <ChevronDown />
-                </Button>
-                <PageNavigator currentPage={currentPage} totalPages={pageCount} onChange={onChange} />
-                {annotations?.visibility && <AnnotationVisibilityButton editor={editor} />}
-                {annotations && editor.isShown && <AnnotationListButton editor={editor} />}
-            </div>
+            {headerEnd}
         </div>
     );
 

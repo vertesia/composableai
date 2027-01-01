@@ -1239,6 +1239,8 @@
     "pdf.reply": "답글 달기",
     "pdf.replyAdded": "답글을 추가했습니다",
     "pdf.replyChanged": "답글을 변경했습니다",
+    "pdf.replyCount_one": "답글 {{count}}개",
+    "pdf.replyCount_other": "답글 {{count}}개",
     "pdf.replyDeleted": "답글을 삭제했습니다",
     "pdf.replyNotSaved": "답글이 저장되지 않았습니다",
     "pdf.writeReply": "답글 작성",

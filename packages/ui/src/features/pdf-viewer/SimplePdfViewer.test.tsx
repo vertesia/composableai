@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { type ReactNode, useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
@@ -6,13 +6,22 @@ import { renderWithProviders } from '../../__tests__/test-utils.js';
 const { mounts } = vi.hoisted(() => ({ mounts: { count: 0 } }));
 
 vi.mock('./PdfPageSlider', () => ({
-    PdfPageSlider: ({ pdfUrl, headerExtra }: { pdfUrl: string; headerExtra?: ReactNode }) => {
+    PdfPageSlider: ({
+        pdfUrl,
+        headerExtra,
+        headerEnd,
+    }: {
+        pdfUrl: string;
+        headerExtra?: ReactNode;
+        headerEnd?: ReactNode;
+    }) => {
         useEffect(() => {
             mounts.count++;
         }, []);
         return (
             <div data-testid="slider" data-url={pdfUrl}>
                 {headerExtra}
+                {headerEnd}
             </div>
         );
     },
@@ -38,6 +47,9 @@ describe('SimplePdfViewer', () => {
 
         fireEvent.click(screen.getByRole('button'));
 
+        // In the header of the pages, not in a row of its own
+        const slider = within(screen.getByTestId('slider'));
+        expect(slider.getByRole('button', { name: 'Close fullscreen' })).toBeTruthy();
         expect(screen.getAllByRole('button')).toHaveLength(1);
         expect(screen.getByTestId('slider').getAttribute('data-url')).toBe('https://signed.example/contract.pdf');
         expect(mounts.count).toBe(1);
