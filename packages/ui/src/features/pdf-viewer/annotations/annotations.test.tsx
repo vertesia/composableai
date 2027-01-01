@@ -1590,6 +1590,7 @@ describe('the annotations of a PDF', () => {
             await user.click(toggle);
             expect(shown()).toHaveLength(2);
             expect(screen.queryByRole('button', { name: /Assigned to me/ })).toBeNull();
+            expect(document.activeElement).toBe(list);
         });
     });
 

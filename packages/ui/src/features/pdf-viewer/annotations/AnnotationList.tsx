@@ -242,7 +242,11 @@ export function AnnotationList({ editor, onShowPage, pageCount, className }: Ann
                         size="xs"
                         className="h-auto self-start text-start whitespace-normal"
                         aria-pressed={isMineOnly}
-                        onClick={() => editor.setFilter({ ...filter, assignee: isMineOnly ? undefined : me })}
+                        onClick={() => {
+                            editor.setFilter({ ...filter, assignee: isMineOnly ? undefined : me });
+                            // This button goes away.
+                            if (mineCount === 0) listRef.current?.focus();
+                        }}
                     >
                         {t('pdf.assignedToMe', { number: mineCount })}
                     </Button>
