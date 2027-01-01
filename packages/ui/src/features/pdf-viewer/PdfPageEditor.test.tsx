@@ -1,0 +1,171 @@
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { type ReactNode, useEffect } from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { axe } from '../../__tests__/axe-helper.js';
+import { renderWithProviders } from '../../__tests__/test-utils.js';
+
+const PAGES = 5;
+const drawn = new Set<number>();
+/** Tells each page whether it is near the view. */
+let setNear: (isNear: (index: number) => boolean) => void;
+
+vi.mock('./lazyReactPdf', () => ({
+    Document: ({ children, onLoadSuccess }: { children: ReactNode; onLoadSuccess: (pdf: unknown) => void }) => {
+        // biome-ignore lint/correctness/useExhaustiveDependencies: a document loads once
+        useEffect(() => {
+            onLoadSuccess({
+                numPages: PAGES,
+                getPage: async () => ({ rotate: 0, getViewport: () => ({ width: 200, height: 100 }) }),
+            });
+        }, []);
+        return children;
+    },
+    Page: ({ pageNumber }: { pageNumber: number }) => {
+        useEffect(() => {
+            drawn.add(pageNumber);
+            return () => void drawn.delete(pageNumber);
+        }, [pageNumber]);
+        return <canvas />;
+    },
+}));
+
+import { PdfPageEditor } from './PdfPageEditor';
+
+beforeEach(() => {
+    drawn.clear();
+    vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+            private targets = new Set<Element>();
+            constructor(callback: (entries: { target: Element; isIntersecting: boolean }[]) => void) {
+                setNear = (isNear) =>
+                    act(() => callback([...this.targets].map((target, i) => ({ target, isIntersecting: isNear(i) }))));
+            }
+            observe(target: Element) {
+                this.targets.add(target);
+            }
+            unobserve(target: Element) {
+                this.targets.delete(target);
+            }
+            disconnect() {}
+        },
+    );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+async function setup(isDisabled = false) {
+    const onChange = vi.fn();
+    const view = renderWithProviders(
+        <PdfPageEditor pdfUrl="blob:contract" onChange={onChange} isDisabled={isDisabled} />,
+    );
+    await act(async () => {});
+    return { ...view, onChange, user: userEvent.setup() };
+}
+const grid = () => screen.getByRole('listbox', { name: 'Pages' });
+const options = () => within(grid()).getAllByRole('option');
+/** The numbers in the file, in the order of the list. */
+const order = () => options().map((option) => Number(option.getAttribute('aria-label')?.match(/Page (\d+)/)?.[1]));
+const selected = () => order().filter((_, i) => options()[i].getAttribute('aria-selected') === 'true');
+const page = (number: number) => screen.getByRole('option', { name: new RegExp(`^Page ${number} of`) });
+const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+
+it('turns, moves and leaves out the chosen pages, and takes it back', async () => {
+    const { user, onChange, container } = await setup();
+    expect(order()).toEqual([1, 2, 3, 4, 5]);
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+    expect(button('Turn right').disabled).toBe(true);
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(page(2));
+    await user.click(button('Turn right'));
+    expect(page(2).getAttribute('aria-label')).toBe('Page 2 of the file, now at place 2, turned by 90°');
+    await user.click(button('Move earlier'));
+    expect(order()).toEqual([2, 1, 3, 4, 5]);
+    await user.click(page(2));
+    await user.click(page(4));
+    await user.click(button('Leave out'));
+    expect(onChange).toHaveBeenLastCalledWith([{ page: 2, rotate: 90 }, { page: 1 }, { page: 3 }, { page: 5 }]);
+    expect(screen.getByRole('status').textContent).toBe('4 pages in the new version');
+
+    await user.click(button('Undo'));
+    await user.click(button('Undo'));
+    await user.click(button('Undo'));
+    expect(order()).toEqual([1, 2, 3, 4, 5]);
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+    expect(button('Undo').disabled).toBe(true);
+});
+
+it('never leaves out every page', async () => {
+    const { user } = await setup();
+    await user.click(button('Select all'));
+    expect(button('Leave out').disabled).toBe(true);
+    page(1).focus();
+    await user.keyboard('{Delete}');
+    expect(order()).toEqual([1, 2, 3, 4, 5]);
+    await user.click(button('Select none'));
+    expect(selected()).toEqual([]);
+});
+
+it('chooses a range with a click, from the last page that was clicked', async () => {
+    const { user } = await setup();
+    await user.click(page(2));
+    await user.keyboard('{Shift>}');
+    await user.click(page(4));
+    await user.keyboard('{/Shift}');
+    expect(selected()).toEqual([2, 3, 4]);
+});
+
+it('works with the keyboard alone, and keeps the focus in the list', async () => {
+    const { user } = await setup();
+    page(1).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(page(2));
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    expect(selected()).toEqual([2, 3]);
+    await user.keyboard('{Delete}');
+    expect(order()).toEqual([1, 4, 5]);
+    expect(document.activeElement).toBe(page(4));
+    await user.keyboard('{End}{Delete}');
+    // Nothing is chosen.
+    expect(order()).toEqual([1, 4, 5]);
+    await user.keyboard(' ');
+    expect(selected()).toEqual([5]);
+    await user.keyboard('{Escape}');
+    expect(selected()).toEqual([]);
+});
+
+it('moves the pages that are dragged to where they are dropped', async () => {
+    const { user, onChange } = await setup();
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' };
+    await user.click(page(1));
+    await user.click(page(2));
+    fireEvent.dragStart(page(1), { dataTransfer });
+    // Without a layout, every place is after the middle of the page.
+    fireEvent(page(4), Object.assign(new MouseEvent('dragover', { bubbles: true, clientX: 5 }), { dataTransfer }));
+    fireEvent.drop(page(4), { dataTransfer });
+    expect(order()).toEqual([3, 4, 1, 2, 5]);
+    expect(onChange).toHaveBeenLastCalledWith([{ page: 3 }, { page: 4 }, { page: 1 }, { page: 2 }, { page: 5 }]);
+    // What is not a page of this list goes nowhere.
+    fireEvent.dragOver(page(4), { dataTransfer });
+    fireEvent.drop(page(4), { dataTransfer });
+    expect(order()).toEqual([3, 4, 1, 2, 5]);
+});
+
+it('draws only the pages near the view', async () => {
+    await setup();
+    expect([...drawn]).toEqual([]);
+    setNear((index) => index < 2);
+    expect([...drawn]).toEqual([1, 2]);
+    setNear((index) => index === 4);
+    expect([...drawn]).toEqual([5]);
+});
+
+it('changes nothing while the change is saved', async () => {
+    const { user } = await setup(true);
+    await user.click(page(2));
+    page(2).focus();
+    await user.keyboard(' ');
+    expect(selected()).toEqual([]);
+    expect(button('Select all').disabled).toBe(true);
+});

@@ -39,6 +39,9 @@ export function createPageLayout(pageHeights: number[]): PdfPageLayout {
     };
 }
 
+/** Of a page in portrait, until the size of the pages is known. */
+export const A4_ASPECT_RATIO = 210 / 297;
+
 /** How far a user turned the pages, clockwise, on top of the rotation each page has in the file. */
 export type PdfViewRotation = 0 | 90 | 180 | 270;
 
