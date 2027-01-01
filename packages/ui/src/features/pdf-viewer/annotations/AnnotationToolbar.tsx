@@ -21,12 +21,13 @@ import {
     Waypoints,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { NewReasonField } from './AnnotationForm.js';
 import { isFocusLost } from './focus.js';
 import type { PdfAnnotationTool } from './types.js';
 import { type AnnotationEditor, isTextTool } from './useAnnotationEditor.js';
 
 /** The tools that draw on the pages, beside them, and how to use the one that is on. */
-export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
+export function AnnotationToolbar({ editor, currentPage }: { editor: AnnotationEditor; currentPage: number }) {
     const { t } = useUITranslation();
     const { annotations, tool, moving, isUnsaved } = editor;
     const tools: { type: PdfAnnotationTool; label: string; help: string; Icon: LucideIcon }[] = [
@@ -113,8 +114,11 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
             )}
             {active && (
                 // Under the pages: it covers none of them, and they stay where they are.
-                <div className="col-span-full row-start-2 flex items-center justify-center gap-2 border-t border-border bg-popover px-2 py-1 text-xs text-popover-foreground">
+                <div className="col-span-full row-start-2 flex max-h-32 flex-wrap items-center justify-center gap-2 overflow-y-auto border-t border-border bg-popover px-2 py-1 text-xs text-popover-foreground">
                     <span>{active.help}</span>
+                    {redactionTools.includes(active) && !moving && (
+                        <NewMarkFields editor={editor} currentPage={currentPage} />
+                    )}
                     <Button
                         variant="outline"
                         size="xs"
@@ -128,6 +132,27 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
             <span role="status" className="sr-only">
                 <span key={editor.message.count}>{editor.message.text}</span>
             </span>
+        </>
+    );
+}
+
+/** What the marks that the user is about to make have, and the one that needs no drawing. */
+function NewMarkFields({ editor, currentPage }: { editor: AnnotationEditor; currentPage: number }) {
+    const { t } = useUITranslation();
+    return (
+        <>
+            <NewReasonField editor={editor} isInline />
+            <Button
+                variant="outline"
+                size="xs"
+                className="h-auto text-start whitespace-normal"
+                aria-disabled={!editor.canMarkPage(currentPage)}
+                // A double click is one mark, and so is a key that is held down.
+                onKeyDown={(event) => event.repeat && event.preventDefault()}
+                onClick={({ detail }) => detail <= 1 && editor.markPage(currentPage)}
+            >
+                {t('pdf.redactPage', { pageNumber: currentPage })}
+            </Button>
         </>
     );
 }

@@ -6,7 +6,7 @@ import { isFocusLost } from './focus.js';
 import { MentionTextarea } from './MentionTextarea.js';
 import { hasMentionStart, mentionsIn } from './mentions.js';
 import type { PdfAnnotation, PdfAnnotationMention, PdfAnnotations } from './types.js';
-import { ANNOTATION_COLORS, type WrittenText } from './useAnnotationEditor.js';
+import { ANNOTATION_COLORS, type AnnotationEditor, type WrittenText } from './useAnnotationEditor.js';
 
 interface AnnotationFormProps {
     /** None for a reply, which has no color. */
@@ -277,30 +277,56 @@ interface ReasonFieldProps {
     maxLength?: number;
     choices?: string[];
     readOnly?: boolean;
+    /** On one line with its label. */
+    isInline?: boolean;
+}
+
+/** The reason of the marks that the user makes, as long as this is displayed. */
+export function NewReasonField({
+    editor,
+    ...props
+}: { editor: AnnotationEditor } & Pick<ReasonFieldProps, 'readOnly' | 'isInline'>) {
+    const { t } = useUITranslation();
+    const { annotations, showNewReason } = editor;
+    const { maxReasonLength, reasons } = annotations?.redactions ?? {};
+    useEffect(() => showNewReason(), [showNewReason]);
+    return (
+        <ReasonField
+            {...props}
+            label={t('pdf.newRedactionReason')}
+            value={editor.newReason}
+            onChange={editor.setNewReason}
+            maxLength={maxReasonLength}
+            choices={reasons}
+        />
+    );
 }
 
 /** Why something is redacted: one of the choices, or another one. */
-export function ReasonField({ value, onChange, label, maxLength, choices = [], readOnly }: ReasonFieldProps) {
+export function ReasonField({ value, onChange, label, maxLength, choices = [], readOnly, isInline }: ReasonFieldProps) {
     const { t } = useUITranslation();
     const id = useId();
     return (
-        <div className="flex flex-col gap-1">
+        <div className={isInline ? 'flex min-w-0 flex-wrap items-center gap-1' : 'flex flex-col gap-1'}>
             {label && (
                 <label htmlFor={id} className="text-xs text-muted">
                     {label}
                 </label>
             )}
-            <Input
-                id={id}
-                dir="auto"
-                value={value}
-                onChange={onChange}
-                clearable={false}
-                maxLength={maxLength}
-                readOnly={readOnly}
-                aria-label={label ? undefined : t('pdf.redactionReason')}
-                placeholder={t('pdf.redactionReason')}
-            />
+            <div className={isInline ? 'w-40' : undefined}>
+                <Input
+                    id={id}
+                    dir="auto"
+                    value={value}
+                    onChange={onChange}
+                    clearable={false}
+                    maxLength={maxLength}
+                    readOnly={readOnly}
+                    size={isInline ? 'sm' : undefined}
+                    aria-label={label ? undefined : t('pdf.redactionReason')}
+                    placeholder={t('pdf.redactionReason')}
+                />
+            </div>
             {choices.length > 0 && !readOnly && (
                 <div className="flex flex-wrap gap-1">
                     {choices.map((choice) => (

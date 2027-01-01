@@ -228,6 +228,8 @@ export interface PdfRedactionAssistantView {
     selected?: PdfAnnotation;
     /** What the user asked with a button of the list, to send as their message. Every new object is another message. */
     request?: { text: string };
+    /** In the title of the conversation, for its buttons (with a portal). */
+    titleBar?: HTMLElement | null;
 }
 
 /** What the user can do with redaction marks. They are among the annotations of the document. */

@@ -67,6 +67,8 @@ interface MessageInputProps {
     isStopping?: boolean;
     isStreaming?: boolean;
     isCompleted?: boolean;
+    /** Gives the focus to the message box once the agent is done (default true). */
+    autoFocus?: boolean;
     contextWindowUsage?: ContextWindowUsage;
     remainingBudget?: RunBudgetRemaining;
     onCompactContext?: () => void;
@@ -141,6 +143,7 @@ export default function MessageInput({
     isStopping = false,
     isStreaming = false,
     isCompleted = false,
+    autoFocus = true,
     contextWindowUsage,
     remainingBudget,
     onCompactContext,
@@ -278,8 +281,8 @@ export default function MessageInput({
     ]);
 
     useEffect(() => {
-        if (!disabled && isCompleted) ref.current?.focus();
-    }, [disabled, isCompleted]);
+        if (autoFocus && !disabled && isCompleted) ref.current?.focus();
+    }, [autoFocus, disabled, isCompleted]);
 
     // File handling
     const handleFiles = useCallback(

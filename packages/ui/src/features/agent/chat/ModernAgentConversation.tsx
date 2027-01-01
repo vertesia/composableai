@@ -504,6 +504,10 @@ export interface ModernAgentConversationProps extends AgentBudgetRequestOverride
     showRightPanel?: boolean;
     /** Hide the default file upload */
     hideFileUpload?: boolean;
+    /** Hide the choice of when the agent asks before it acts, for an agent whose host decided it. */
+    hideApprovalMode?: boolean;
+    /** Gives the focus to the message box when it appears and when the agent is done (default true). */
+    autoFocusInput?: boolean;
     /** Show the Artifacts tab in the right panel (default false) */
     showArtifacts?: boolean;
     /** Hide the document preview panel that auto-opens on create_document */
@@ -673,6 +677,8 @@ function StartWorkflowView({
     maxFiles = 5,
     hideHeader = false,
     hideFileUpload = false,
+    hideApprovalMode = false,
+    autoFocusInput = true,
     hideObjectLinking,
     headerVariant,
     startViewVariant = 'default',
@@ -817,10 +823,8 @@ function StartWorkflowView({
 
     useEffect(() => {
         // Focus the input field when component mounts
-        if (inputRef.current) {
-            inputRef.current.focus();
-        }
-    }, []);
+        if (autoFocusInput) inputRef.current?.focus();
+    }, [autoFocusInput]);
 
     // Start a new workflow with the message
     const startWorkflowWithMessage = async () => {
@@ -1015,6 +1019,8 @@ function StartWorkflowView({
                     hideHeader,
                     headerVariant,
                     hideFileUpload,
+                    hideApprovalMode,
+                    autoFocusInput,
                     hideObjectLinking,
                     inputContainerClassName,
                     inputClassName,
@@ -1105,7 +1111,8 @@ function StartWorkflowView({
                 {/* Empty conversation area with instructions */}
                 <div
                     className={cn(
-                        'flex flex-col items-center justify-end bg-background px-4',
+                        // `safe`: what is too long for the space starts at its top, and can be scrolled to.
+                        'flex flex-col items-center justify-end-safe bg-background px-4',
                         isCompactStartView ? 'shrink-0 pt-3' : 'flex-1 overflow-y-auto',
                     )}
                 >
@@ -1114,7 +1121,7 @@ function StartWorkflowView({
                     ) : (
                         <div
                             className={cn(
-                                'mx-auto flex w-full max-w-3xl flex-col justify-end',
+                                'mx-auto flex w-full max-w-3xl shrink-0 flex-col justify-end',
                                 isCompactStartView ? '' : 'min-h-full py-8',
                             )}
                         >
@@ -1228,7 +1235,7 @@ function StartWorkflowView({
                                         <UploadIcon className="size-4" />
                                     </Button>
                                 )}
-                                {interactive && (
+                                {interactive && !hideApprovalMode && (
                                     <AgentApprovalModeSelector
                                         mode={toolApprovalMode}
                                         onChange={setToolApprovalMode}
@@ -1292,6 +1299,8 @@ function ModernAgentConversationInner({
     hideWorkstreamTabs,
     showRightPanel: showRightPanelProp = true,
     hideFileUpload,
+    hideApprovalMode = false,
+    autoFocusInput = true,
     showArtifacts = false,
     hideDocumentPanel: _hideDocumentPanel,
     hiddenMessageTypes,
@@ -2991,7 +3000,7 @@ function ModernAgentConversationInner({
                                         onValueChange={setComposerValue}
                                         onStop={allowWorkflowControl ? handleStopWorkflow : undefined}
                                         approvalModeSlot={
-                                            interactive && toolApprovalMode ? (
+                                            interactive && toolApprovalMode && !hideApprovalMode ? (
                                                 <AgentApprovalModeSelector
                                                     mode={toolApprovalMode}
                                                     onChange={handleToolApprovalModeChange}
@@ -3013,6 +3022,7 @@ function ModernAgentConversationInner({
                                         isStopping={isStopping}
                                         isStreaming={!effectiveIsCompleted}
                                         isCompleted={effectiveIsCompleted}
+                                        autoFocus={autoFocusInput}
                                         remainingBudget={remainingBudget}
                                         contextWindowUsage={canCompactContext ? contextWindowUsage : undefined}
                                         onCompactContext={canCompactContext ? handleCompactContext : undefined}

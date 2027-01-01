@@ -1,26 +1,43 @@
-import { Button, cn, DeleteModal, errorMessage, useToast } from '@vertesia/ui/core';
+import {
+    Button,
+    cn,
+    DeleteModal,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+    errorMessage,
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+    useToast,
+} from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import {
+    ArrowRight,
     Bot,
     Check,
     ChevronDown,
     ChevronRight,
     Download,
+    Ellipsis,
+    Info,
     LocateFixed,
     Pencil,
     RotateCcw,
+    Settings2,
     Trash2,
     X,
 } from 'lucide-react';
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { UserInfo } from '../../user/index.js';
-import { AnnotationForm, ReasonField } from './AnnotationForm.js';
+import { AnnotationForm } from './AnnotationForm.js';
 import { actionsClass, Byline, CommentText, SHORT_DATE, useAnnotationName } from './AnnotationParts.js';
 import { FilterBar } from './FilterBar.js';
-import { isFiltering, matcherOf, NO_FILTER } from './filter.js';
+import { matcherOf, NO_FILTER } from './filter.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
-import { RedactionSearchPanel, usePatternNames } from './RedactionSearch.js';
+import { RedactionSearchPanel, SearchState, usePatternNames } from './RedactionSearch.js';
 import type { PdfAnnotation, PdfRedactionAssistantView, PdfRedactionStatus, PdfRedactions } from './types.js';
 import type { AnnotationEditor } from './useAnnotationEditor.js';
 
@@ -50,11 +67,13 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
     const [filter, setFilter] = useState<PdfRedactionStatus>();
     const [search, setSearch] = useState(NO_FILTER);
     const [toDelete, setToDelete] = useState<PdfAnnotation>();
-    const [isAssistantOpen, setIsAssistantOpen] = useState(false);
-    const openAssistant = (isOpen: boolean) => {
-        setIsAssistantOpen(isOpen);
-        if (isOpen) editor.setHasAssistant(true);
-    };
+    const [isAssistantOpen, setIsAssistantOpen] = useState(true);
+    const hasAgent = redactions?.renderAssistant !== undefined;
+    // From the first time that the marks are shown. Then it stays, hidden: it tells when the agent changed the marks.
+    const { hasAssistant, setHasAssistant, listsRedactions } = editor;
+    useEffect(() => {
+        if (hasAgent && listsRedactions && !hasAssistant) setHasAssistant(true);
+    }, [hasAgent, listsRedactions, hasAssistant, setHasAssistant]);
     const [request, setRequest] = useState<PdfRedactionAssistantView['request']>();
     const deletedId = useRef<string>(undefined);
     const allMarks = editor.shown.filter(({ redaction }) => redaction !== undefined).sort((a, b) => a.page - b.page);
@@ -74,8 +93,10 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
         { label: t('pdf.allRedactions', { number: marks.length }) },
         { status: 'proposed', label: t('pdf.redactionsToDecide', { number: countOf('proposed') }) },
         { status: 'accepted', label: t('pdf.redactionsAccepted', { number: countOf('accepted') }) },
-        { status: 'rejected', label: t('pdf.redactionsRejected', { number: countOf('rejected') }) },
-        // Only an agent withdraws.
+        // Shown once there is one, as the list has little room.
+        ...(allMarks.some((mark) => statusOf(mark) === 'rejected')
+            ? [{ status: 'rejected' as const, label: t('pdf.redactionsRejected', { number: countOf('rejected') }) }]
+            : []),
         ...(allMarks.some((mark) => statusOf(mark) === 'withdrawn')
             ? [
                   {
@@ -132,44 +153,38 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
         if (mark || edited) setEdited(mark && { id: mark.id, place: placeOf(mark) });
     }
     const entries = [...Map.groupBy(current, (mark) => (mark.id === edited?.id ? edited.place : placeOf(mark)))];
+    const searches = redactions?.searches;
+    // Without marks, the conversation has all the room.
+    const hasContent = !hasAgent || allMarks.length > 0 || searches?.latest !== undefined;
+    // It is open then, and stays so when the agent adds a mark.
+    if (!hasContent && !isAssistantOpen) setIsAssistantOpen(true);
     const list = (
-        <section
-            ref={listRef}
-            tabIndex={-1}
-            aria-label={t('pdf.redactions')}
-            className={cn(
-                'flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 text-sm outline-none',
-                'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-            )}
+        <div
+            className={
+                // Not displayed, but there: the state of a search is only read aloud where it changes.
+                !hasContent && !redactions?.notice
+                    ? 'sr-only'
+                    : cn(
+                          'flex shrink-0 flex-col gap-2 overflow-y-auto p-2 text-sm',
+                          // Room for a mark, also where the conversation leaves none: then both scroll.
+                          hasContent && 'min-h-40 flex-1',
+                      )
+            }
         >
-            <p className="rounded-md bg-attention p-2 text-attention">{t('pdf.redactionsRemoveNothing')}</p>
+            {redactions && hasContent && (
+                <div className="flex items-center gap-1">
+                    <p className={cn('min-w-0 flex-1 text-xs', allMarks.length > 0 ? 'text-attention' : 'text-muted')}>
+                        {allMarks.length > 0 ? t('pdf.redactionsRemoveNothing') : t('pdf.noRedactions')}
+                    </p>
+                    <MoreActions redactions={redactions} />
+                </div>
+            )}
             {redactions?.notice && <p className="text-attention">{redactions.notice}</p>}
-            {redactions?.canAdd && (
-                <>
-                    <ReasonField
-                        label={t('pdf.newRedactionReason')}
-                        value={editor.newReason}
-                        onChange={editor.setNewReason}
-                        maxLength={redactions.maxReasonLength}
-                        choices={redactions.reasons}
-                    />
-                    <Button
-                        variant="outline"
-                        size="xs"
-                        className="h-auto self-start text-start whitespace-normal"
-                        aria-disabled={!editor.canMarkPage(currentPage)}
-                        // A double click is one mark, and so is a key that is held down.
-                        onKeyDown={(event) => event.repeat && event.preventDefault()}
-                        onClick={({ detail }) => detail <= 1 && editor.markPage(currentPage)}
-                    >
-                        {t('pdf.redactPage', { pageNumber: currentPage })}
-                    </Button>
-                </>
+            {searches && !hasAgent && (searches.onStart || searches.latest) && (
+                <RedactionSearchPanel editor={editor} searches={searches} onShowPage={onShowPage} />
             )}
-            {redactions?.searches && (redactions.searches.onStart || redactions.searches.latest) && (
-                <RedactionSearchPanel editor={editor} searches={redactions.searches} onShowPage={onShowPage} />
-            )}
-            {redactions?.pagesSeen && pageCount !== undefined && (
+            {searches && hasAgent && <SearchState editor={editor} search={searches.latest} onShowPage={onShowPage} />}
+            {redactions?.pagesSeen && pageCount !== undefined && hasContent && (
                 <PagesToOpen
                     pagesSeen={redactions.pagesSeen}
                     pageCount={pageCount}
@@ -178,7 +193,6 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                     listRef={listRef}
                 />
             )}
-            {redactions?.onDownloadLog && <LogButton onDownload={redactions.onDownloadLog} />}
             {redactions?.onDecide && <AcceptMust editor={editor} marks={foundAndShown} listRef={listRef} />}
             {redactions?.renderAssistant && (
                 <AskSimilar
@@ -186,22 +200,24 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                     editor={editor}
                     marks={allMarks}
                     onAsk={(text) => {
-                        openAssistant(true);
+                        setIsAssistantOpen(true);
                         setRequest({ text });
                     }}
                 />
             )}
-            <FilterBar
-                filter={search}
-                onChange={(next) => {
-                    setSearch(next);
-                    editor.forgetKeptMarks();
-                }}
-                label={t('pdf.findRedaction')}
-                items={allMarks}
-                count={foundAndShown.length}
-            />
-            {marks.length > 0 ? (
+            {hasContent && (
+                <FilterBar
+                    filter={search}
+                    onChange={(next) => {
+                        setSearch(next);
+                        editor.forgetKeptMarks();
+                    }}
+                    label={t('pdf.findRedaction')}
+                    items={allMarks}
+                    count={foundAndShown.length}
+                />
+            )}
+            {marks.length > 0 && (
                 <div className="flex flex-wrap gap-1">
                     {filters.map(({ status, label }) => (
                         <Button
@@ -217,8 +233,6 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                         </Button>
                     ))}
                 </div>
-            ) : (
-                !isFiltering(search) && <p className="text-muted">{t('pdf.noRedactions')}</p>
             )}
             {entries.length > 0 && (
                 <ul className="flex flex-col gap-2">
@@ -252,64 +266,125 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                     deletedId.current = id;
                 }}
             />
-        </section>
+        </div>
     );
     return (
-        <div className={cn('flex flex-col', className)}>
-            {redactions?.renderAssistant && (
+        <section
+            ref={listRef}
+            tabIndex={-1}
+            aria-label={t('pdf.redactions')}
+            className={cn(
+                'relative flex flex-col overflow-y-auto outline-none',
+                'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                className,
+            )}
+        >
+            {list}
+            {redactions?.renderAssistant && hasAssistant && (
                 <Assistant
                     render={redactions.renderAssistant}
                     view={{ page: currentPage, selected: allMarks.find(({ id }) => id === editor.selectedId), request }}
+                    isAlone={!hasContent}
+                    actions={!hasContent && <MoreActions redactions={redactions} />}
                     isOpen={isAssistantOpen}
-                    wasOpen={editor.hasAssistant}
-                    onOpenChange={openAssistant}
+                    onOpenChange={setIsAssistantOpen}
                 />
             )}
-            {list}
-        </div>
+        </section>
     );
 }
 
 interface AssistantProps {
     render: NonNullable<PdfRedactions['renderAssistant']>;
     view: PdfRedactionAssistantView;
+    /** There is nothing else to look at yet. */
+    isAlone: boolean;
+    /** In the title row. */
+    actions?: ReactNode;
     isOpen: boolean;
-    wasOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
 }
 
-/**
- * The conversation with an agent, above the marks that both work on. Once it was open it stays, hidden: it tells when the
- * agent changed the marks, and keeps what the user is writing.
- */
-function Assistant({ render, view, isOpen, wasOpen, onOpenChange }: AssistantProps) {
+/** The conversation with an agent, under the marks that both work on. Closed, it keeps what the user is writing. */
+function Assistant({ render, view, isAlone, actions, isOpen, onOpenChange }: AssistantProps) {
     const { t } = useUITranslation();
     const id = useId();
+    const [titleBar, setTitleBar] = useState<HTMLElement | null>(null);
     const Chevron = isOpen ? ChevronDown : ChevronRight;
     return (
-        <div className={cn('flex shrink-0 flex-col border-b border-border', isOpen && 'h-1/2 min-h-72')}>
-            <Button
-                variant="ghost"
-                size="sm"
-                className="m-1 h-auto shrink-0 justify-start text-start whitespace-normal"
-                aria-expanded={isOpen}
-                aria-controls={wasOpen ? id : undefined}
-                onClick={() => onOpenChange(!isOpen)}
-            >
-                <Chevron />
-                <Bot />
-                {t('pdf.redactWithAgent')}
-            </Button>
-            {wasOpen && (
-                <section
-                    id={id}
-                    aria-label={t('pdf.redactWithAgent')}
-                    className={cn('min-h-0 flex-1 overflow-hidden', !isOpen && 'hidden')}
-                >
-                    {render(view)}
-                </section>
+        <div
+            className={cn(
+                'flex flex-col',
+                isAlone ? 'flex-1' : 'border-t border-border',
+                !isAlone && isOpen && 'h-1/2',
+                // Room for the message box: a lower panel scrolls.
+                isOpen && 'min-h-72',
+                'shrink-0',
             )}
+        >
+            <div className="flex shrink-0 items-center gap-1 p-1">
+                {isAlone ? (
+                    <span className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1 text-sm font-medium">
+                        <Bot className="size-4 shrink-0" />
+                        {t('pdf.redactWithAgent')}
+                    </span>
+                ) : (
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-auto min-w-0 flex-1 justify-start text-start whitespace-normal"
+                        aria-expanded={isOpen}
+                        aria-controls={id}
+                        onClick={() => onOpenChange(!isOpen)}
+                    >
+                        <Chevron />
+                        <Bot />
+                        {t('pdf.redactWithAgent')}
+                    </Button>
+                )}
+                <div ref={setTitleBar} className={cn('flex shrink-0', !isOpen && 'hidden')} />
+                {actions}
+            </div>
+            <section
+                id={id}
+                aria-label={t('pdf.redactWithAgent')}
+                // In a narrow window, a conversation fixes its message box to the window: here, to this panel.
+                className={cn('min-h-0 flex-1 overflow-hidden contain-layout', !isOpen && 'hidden')}
+            >
+                {render({ ...view, titleBar })}
+            </section>
         </div>
+    );
+}
+
+/** What is rarely needed while one works on the marks. */
+function MoreActions({ redactions }: { redactions: PdfRedactions }) {
+    const { t } = useUITranslation();
+    const download = useLogDownload(redactions.onDownloadLog);
+    const onManagePolicies = redactions.searches?.onManagePolicies;
+    if (!redactions.onDownloadLog && !onManagePolicies) return null;
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="xs" className="shrink-0" aria-label={t('pdf.moreRedactionActions')}>
+                    <Ellipsis />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto">
+                {redactions.onDownloadLog && (
+                    <DropdownMenuItem onSelect={() => void download()}>
+                        <Download />
+                        {t('pdf.downloadRedactionLog')}
+                    </DropdownMenuItem>
+                )}
+                {onManagePolicies && (
+                    <DropdownMenuItem onSelect={onManagePolicies}>
+                        <Settings2 />
+                        {t('pdf.managePolicies')}
+                    </DropdownMenuItem>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }
 
@@ -373,50 +448,57 @@ function PagesToOpen({ pagesSeen, pageCount, currentPage, onShowPage, listRef }:
     const left = Array.from({ length: pageCount }, (_, index) => index + 1).filter((page) => !seen.has(page));
     useFocusAfter(left.length > 0, listRef);
     const next = left.find((page) => page > currentPage) ?? left[0];
+    const statusId = useId();
     return (
-        <div className="flex flex-col gap-1 text-xs">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                {/* Always the same element, so that each change is read out. */}
-                <span role="status" className={cn(left.length === 0 && 'text-success')}>
-                    {left.length === 0 ? t('pdf.allPagesOpened') : t('pdf.pagesNotOpened', { number: left.length })}
-                </span>
-                {left.length > 0 && (
-                    <Button variant="outline" size="xs" onClick={() => onShowPage(next)}>
-                        {t('pdf.nextPageNotOpened')}
+        <div className="flex items-center gap-1 text-xs">
+            {/* Always the same element, so that each change is read out. */}
+            <span id={statusId} role="status" className={cn(left.length === 0 && 'text-success')}>
+                {left.length === 0 ? t('pdf.allPagesOpened') : t('pdf.pagesNotOpened', { number: left.length })}
+            </span>
+            {left.length > 0 && (
+                <>
+                    {/* Not a tooltip, which a finger does not open. */}
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <Button variant="ghost" size="xs" aria-labelledby={statusId}>
+                                <Info className="text-muted" />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent aria-labelledby={statusId} className="w-64 p-2 text-xs">
+                            {t('pdf.pagesOpenedHelp')}
+                        </PopoverContent>
+                    </Popover>
+                    <Button
+                        variant="outline"
+                        size="xs"
+                        className="ms-auto"
+                        title={t('pdf.nextPageNotOpened')}
+                        aria-label={t('pdf.nextPageNotOpened')}
+                        onClick={() => onShowPage(next)}
+                    >
+                        <ArrowRight className="rtl:rotate-180" />
                     </Button>
-                )}
-            </div>
-            {left.length > 0 && <p className="text-muted">{t('pdf.pagesOpenedHelp')}</p>}
+                </>
+            )}
         </div>
     );
 }
 
-function LogButton({ onDownload }: { onDownload: () => Promise<unknown> }) {
+/** Downloads the log of the marks, once at a time. */
+function useLogDownload(onDownload?: () => Promise<unknown>) {
     const { t } = useUITranslation();
     const toast = useToast();
-    const [isBusy, setIsBusy] = useState(false);
-    const download = async () => {
-        if (isBusy) return;
-        setIsBusy(true);
+    const isBusy = useRef(false);
+    return async () => {
+        if (isBusy.current || !onDownload) return;
+        isBusy.current = true;
         try {
             await onDownload();
         } catch (error: unknown) {
             toast({ title: t('pdf.redactionLogNotDownloaded'), description: errorMessage(error), status: 'error' });
         }
-        setIsBusy(false);
+        isBusy.current = false;
     };
-    return (
-        <Button
-            variant="ghost"
-            size="xs"
-            className="h-auto self-start text-start whitespace-normal"
-            aria-disabled={isBusy}
-            onClick={download}
-        >
-            <Download />
-            {t('pdf.downloadRedactionLog')}
-        </Button>
-    );
 }
 
 interface AcceptMustProps {
