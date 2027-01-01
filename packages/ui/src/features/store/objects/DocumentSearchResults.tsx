@@ -163,6 +163,12 @@ interface DocumentSearchResultsProps {
      * the default. None by default: most lists stay in their project.
      */
     scopes?: DocumentSearchScope[];
+    /**
+     * What the host application shows in place of the file of an object, for readers who may see the objects of the list
+     * and not have their files: see `ContentOverview`. Only for the overlay of the list, without a page that provides
+     * an object preview.
+     */
+    renderFile?: (object: ContentObjectItem, page?: number) => React.ReactNode;
 }
 export function DocumentSearchResults({
     layout,
@@ -172,6 +178,7 @@ export function DocumentSearchResults({
     toolbarActions,
     selectionBar,
     scopes,
+    renderFile,
 }: DocumentSearchResultsProps) {
     // Get the search context to access collectionId
     const { t } = useUITranslation();
@@ -431,7 +438,9 @@ export function DocumentSearchResults({
         // Tells the rows which objects come from another project (a shared scope): read-only, with their origin.
         <ObjectOriginContext.Provider value={origins}>
             <ListLayout>
-                {!pagePreview && <OverviewDrawer object={ownPreview} onClose={() => setOwnPreview(null)} />}
+                {!pagePreview && (
+                    <OverviewDrawer object={ownPreview} onClose={() => setOwnPreview(null)} renderFile={renderFile} />
+                )}
                 <Toolsbar
                     isLoading={isLoading}
                     refreshTrigger={refreshTrigger}
@@ -569,8 +578,9 @@ function Toolsbar(props: ToolsbarProps) {
 interface OverviewDrawerProps {
     object: ContentObjectItem | null;
     onClose: () => void;
+    renderFile: DocumentSearchResultsProps['renderFile'];
 }
-function OverviewDrawer({ object, onClose }: OverviewDrawerProps) {
+function OverviewDrawer({ object, onClose, renderFile }: OverviewDrawerProps) {
     const { t } = useUITranslation();
     const { store } = useUserSession();
     const toast = useToast();
@@ -581,7 +591,7 @@ function OverviewDrawer({ object, onClose }: OverviewDrawerProps) {
     >(undefined);
     const focusedLocation = object && focusedSelection?.objectId === object.id ? focusedSelection.location : undefined;
 
-    const contentSource = object?.content?.source;
+    const contentSource = renderFile ? undefined : object?.content?.source;
     const title = typeof object?.properties?.title === 'string' ? object.properties.title : object?.name;
     return object ? (
         <SidePanel title={title} isOpen={true} onClose={onClose}>
@@ -621,6 +631,7 @@ function OverviewDrawer({ object, onClose }: OverviewDrawerProps) {
                     object={object as ContentObject}
                     loadText
                     focusedLocation={focusedLocation}
+                    renderFile={renderFile && ((page) => renderFile(object, page))}
                 />
             </div>
         </SidePanel>

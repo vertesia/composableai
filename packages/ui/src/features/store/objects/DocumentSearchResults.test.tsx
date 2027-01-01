@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../../i18n/index.js';
 import { DocumentSearchResults } from './DocumentSearchResults';
@@ -17,10 +18,21 @@ vi.mock('../../facets/DocumentsFacetsNav', () => ({
     useDocumentFilterHandler: () => vi.fn(),
 }));
 vi.mock('./components/VectorSearchWidget', () => ({ VectorSearchWidget: () => <div data-testid="search-box" /> }));
-vi.mock('./components/ContentOverview', () => ({ ContentOverview: () => null }));
+vi.mock('./components/ContentOverview', () => ({
+    ContentOverview: ({ renderFile }: { renderFile?: (page?: number) => ReactNode }) => (
+        <div data-testid="overview">{renderFile ? renderFile(2) : 'The file'}</div>
+    ),
+}));
 vi.mock('./upload/useUploadHandler', () => ({ useDocumentUploadHandler: () => vi.fn() }));
 vi.mock('./DocumentTable', () => ({
-    DocumentTable: ({ objects }: { objects: unknown[] }) => <div data-testid="document-table">{objects.length}</div>,
+    DocumentTable: ({ objects, onRowClick }: { objects: unknown[]; onRowClick: (object: unknown) => void }) => (
+        <div data-testid="document-table">
+            {objects.length}
+            <button type="button" onClick={() => onRowClick(objects[0])}>
+                Open the first
+            </button>
+        </div>
+    ),
 }));
 
 class IntersectionObserverMock {
@@ -58,6 +70,30 @@ it('replaces the table with the error, keeps the toolbar, and shows the table ag
     mocks.search.mockResolvedValue({ results: [{ id: 'one' }], facets: {} });
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
-    expect((await screen.findByTestId('document-table')).textContent).toBe('1');
+    expect((await screen.findByTestId('document-table')).textContent).toContain('1');
     expect(screen.queryByText('Search is down')).toBeNull();
 });
+
+it.each([true, false])(
+    'offers the file of an object unless the host shows something in its place',
+    async (hasPlace) => {
+        mocks.search.mockResolvedValue({
+            results: [{ id: 'one', name: 'Contract', content: { source: 'gs://bucket/contract.pdf' } }],
+            facets: {},
+        });
+        render(
+            <I18nProvider lng="en">
+                <DocumentSearchProvider>
+                    <DocumentSearchResults
+                        renderFile={hasPlace ? ({ id }, page) => `Page ${page} of ${id}, in its place` : undefined}
+                    />
+                </DocumentSearchProvider>
+            </I18nProvider>,
+        );
+        fireEvent.click(await screen.findByRole('button', { name: 'Open the first' }));
+        expect((await screen.findByTestId('overview')).textContent).toBe(
+            hasPlace ? 'Page 2 of one, in its place' : 'The file',
+        );
+        expect(screen.queryAllByRole('button', { name: 'Download' })).toHaveLength(hasPlace ? 0 : 1);
+    },
+);
