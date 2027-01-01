@@ -1,9 +1,9 @@
-import { Button, Checkbox, FormItem, Textarea } from '@vertesia/ui/core';
+import { Button, Checkbox, FormItem, SelectBox, Textarea } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { ChevronDown, ChevronRight, Square } from 'lucide-react';
 import { type RefObject, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useFocusAfter } from './focus.js';
-import type { PdfRedactionPattern, PdfRedactionSearch, PdfRedactionSearches } from './types.js';
+import type { PdfRedactionPattern, PdfRedactionPolicy, PdfRedactionSearch, PdfRedactionSearches } from './types.js';
 import type { AnnotationEditor } from './useAnnotationEditor.js';
 
 /** What each pattern finds, in the language of the user. */
@@ -81,21 +81,26 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
     const [text, setText] = useState('');
     const [patterns, setPatterns] = useState<PdfRedactionPattern[]>([]);
     const [instructionText, setInstructionText] = useState('');
+    const [policy, setPolicy] = useState<PdfRedactionPolicy>();
     const [isStarting, setIsStarting] = useState(false);
+    const { policies, onManagePolicies } = searches;
+    // Without it, or with what it says now, the search would not be the one that the user chose.
+    const isPolicyGone = policy !== undefined && !policies?.some(({ id }) => id === policy.id);
     const terms = termsOf(text);
     const { maxTerms = Number.POSITIVE_INFINITY, maxTermLength = Number.POSITIVE_INFINITY } = searches;
     const { maxInstructionLength } = searches;
     const instruction = maxInstructionLength === undefined ? '' : instructionText.trim();
-    const isNothing = terms.length + patterns.length + instruction.length === 0;
+    const isNothing = !policy && terms.length + patterns.length + instruction.length === 0;
     const isTooMuch = terms.length > maxTerms || terms.some(({ length }) => length > maxTermLength);
-    const isHeldBack = isRunning || isStarting || isTooMuch || isNothing;
+    const isHeldBack = isRunning || isStarting || isTooMuch || isNothing || isPolicyGone;
     return (
         <form
             id={id}
             data-handles-escape
             className="flex flex-col gap-2"
             onKeyDown={(event) => {
-                if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+                // The list of the policies closes alone.
+                if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.defaultPrevented) return;
                 event.preventDefault();
                 onClose();
             }}
@@ -107,11 +112,32 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
                     terms,
                     patterns,
                     instruction: instruction || undefined,
+                    ...(policy ? { policy: policy.id } : {}),
                 });
                 setIsStarting(false);
                 if (isStarted) onClose();
             }}
         >
+            {(policy || (policies && policies.length > 0)) && (
+                <FormItem label={t('pdf.searchPolicy')} error={isPolicyGone ? t('pdf.policyGone') : undefined}>
+                    <SelectBox<PdfRedactionPolicy | undefined>
+                        options={policies ?? []}
+                        value={policy}
+                        by={(a, z) => a?.id === z?.id}
+                        optionLabel={(option) => option && <bdi>{option.name}</bdi>}
+                        filterBy={(option) => option?.name ?? ''}
+                        placeholder={t('pdf.noPolicy')}
+                        isClearable
+                        disabled={isStarting}
+                        onChange={setPolicy}
+                    />
+                </FormItem>
+            )}
+            {onManagePolicies && (
+                <Button variant="link" size="xs" className="self-start px-0" onClick={onManagePolicies}>
+                    {t('pdf.managePolicies')}
+                </Button>
+            )}
             <FormItem
                 label={t('pdf.searchTerms')}
                 error={isTooMuch ? t('pdf.searchLimit', { number: maxTerms, length: maxTermLength }) : undefined}
@@ -258,7 +284,7 @@ function StopButton({ statusRef, onStop }: StopButtonProps) {
 
 function SearchResult({ search, onShowPage }: { search: PdfRedactionSearch; onShowPage: (page: number) => void }) {
     const { t } = useUITranslation();
-    const { status, added, alreadyMarked, pagesToCheck, isOnEarlierFile } = search;
+    const { status, policy, added, alreadyMarked, pagesToCheck, isOnEarlierFile } = search;
     const toCheck = [
         { why: 'not_judged', label: t('pdf.pagesNotJudged') },
         { why: 'no_text', label: t('pdf.pagesWithoutText') },
@@ -269,6 +295,7 @@ function SearchResult({ search, onShowPage }: { search: PdfRedactionSearch; onSh
     });
     return (
         <>
+            {policy && <p className="text-muted wrap-anywhere">{t('pdf.searchedWithPolicy', { name: policy })}</p>}
             {isOnEarlierFile && <p className="text-attention">{t('pdf.searchEarlierFile')}</p>}
             <p className="text-muted">
                 {t('pdf.searchAdded', { number: added })}
