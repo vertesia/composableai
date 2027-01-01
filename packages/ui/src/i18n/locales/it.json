@@ -2135,6 +2135,7 @@
     "pdf.patternUsSsn": "Numeri di previdenza sociale statunitensi",
     "pdf.publish": "Pubblica",
     "pdf.publishReply": "Pubblica la risposta",
+    "pdf.replyNoLongerDraft": "Questa bozza è stata pubblicata nel frattempo. Per cambiare ciò che vedono tutti, annulla e modifica di nuovo la risposta.",
     "pdf.replyPublished": "Risposta pubblicata",
     "pdf.redactArea": "Contrassegna un’area da oscurare",
     "pdf.redactAreaHelp": "Trascina su ciò che va oscurato, o fai clic su due angoli opposti.",

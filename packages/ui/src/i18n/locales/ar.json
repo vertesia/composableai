@@ -2351,6 +2351,7 @@
     "pdf.patternUsSsn": "أرقام الضمان الاجتماعي الأمريكية",
     "pdf.publish": "نشر",
     "pdf.publishReply": "نشر الرد",
+    "pdf.replyNoLongerDraft": "نُشرت هذه المسودة في هذه الأثناء. لتغيير ما يراه الجميع، ألغِ التعديل ثم عدّل الرد من جديد.",
     "pdf.replyPublished": "تم نشر الرد",
     "pdf.redactArea": "تحديد منطقة لحجبها",
     "pdf.redactAreaHelp": "اسحب فوق ما يجب حجبه، أو انقر على زاويتين متقابلتين.",

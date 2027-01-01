@@ -2099,6 +2099,7 @@
     "pdf.patternUsSsn": "美国社会安全号码",
     "pdf.publish": "发布",
     "pdf.publishReply": "发布回复",
+    "pdf.replyNoLongerDraft": "此草稿已在此期间发布。要更改所有人看到的内容，请取消并重新编辑该回复。",
     "pdf.replyPublished": "已发布回复",
     "pdf.redactArea": "标记要涂黑的区域",
     "pdf.redactAreaHelp": "在要涂黑的内容上拖动，或点击两个对角。",

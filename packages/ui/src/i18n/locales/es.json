@@ -2135,6 +2135,7 @@
     "pdf.patternUsSsn": "Números de la seguridad social de EE. UU.",
     "pdf.publish": "Publicar",
     "pdf.publishReply": "Publicar la respuesta",
+    "pdf.replyNoLongerDraft": "Este borrador se ha publicado entretanto. Para cambiar lo que ven todos, cancele y vuelva a editar la respuesta.",
     "pdf.replyPublished": "Respuesta publicada",
     "pdf.redactArea": "Marcar una zona para censurar",
     "pdf.redactAreaHelp": "Arrastre sobre lo que se debe censurar, o haga clic en dos esquinas opuestas.",

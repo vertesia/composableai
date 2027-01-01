@@ -2099,6 +2099,7 @@
     "pdf.patternUsSsn": "ABD sosyal güvenlik numaraları",
     "pdf.publish": "Yayınla",
     "pdf.publishReply": "Yanıtı yayınla",
+    "pdf.replyNoLongerDraft": "Bu taslak bu arada yayınlandı. Herkesin gördüğünü değiştirmek için iptal edin ve yanıtı yeniden düzenleyin.",
     "pdf.replyPublished": "Yanıt yayınlandı",
     "pdf.redactArea": "Karartılacak alanı işaretle",
     "pdf.redactAreaHelp": "Karartılacak yerin üzerinde sürükleyin veya karşılıklı iki köşeye tıklayın.",

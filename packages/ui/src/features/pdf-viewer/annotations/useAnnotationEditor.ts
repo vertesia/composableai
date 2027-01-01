@@ -658,6 +658,9 @@ export function useAnnotationEditor(
         /** Saves a new reply, or another text of `reply`. Returns whether it was saved. */
         saveReply: (annotation: PdfAnnotation, { text, mentions }: WrittenText, reply?: PdfAnnotationReply) =>
             save(async () => {
+                // What was written for a draft is not for everyone to read, unless the user edits what they published.
+                if (writtenReply?.reply?.isDraft && reply && !reply.isDraft)
+                    throw new Error(t('pdf.replyNoLongerDraft'));
                 if (reply) await annotations?.onChangeReply?.(annotation, reply, text, mentions);
                 else await annotations?.onReply?.(annotation, text, mentions);
                 setMessage(reply ? t('pdf.replyChanged') : t('pdf.replyAdded'));
@@ -676,7 +679,7 @@ export function useAnnotationEditor(
             save(async () => {
                 await annotations?.onPublishReply?.(annotation, reply);
                 setMessage(t('pdf.replyPublished'));
-            }),
+            }, t('pdf.replyNotSaved')),
         /** Returns whether it was saved. */
         resolve: (annotation: PdfAnnotation, isResolved: boolean) =>
             save(async () => {

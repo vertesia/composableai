@@ -2099,6 +2099,7 @@
     "pdf.patternUsSsn": "US-Sozialversicherungsnummern",
     "pdf.publish": "Veröffentlichen",
     "pdf.publishReply": "Antwort veröffentlichen",
+    "pdf.replyNoLongerDraft": "Dieser Entwurf wurde inzwischen veröffentlicht. Um zu ändern, was alle sehen, brechen Sie ab und bearbeiten Sie die Antwort erneut.",
     "pdf.replyPublished": "Antwort veröffentlicht",
     "pdf.redactArea": "Bereich zum Schwärzen markieren",
     "pdf.redactAreaHelp": "Ziehen Sie über das, was zu schwärzen ist, oder klicken Sie auf zwei gegenüberliegende Ecken.",

@@ -2099,6 +2099,7 @@
     "pdf.patternUsSsn": "US social security numbers",
     "pdf.publish": "Publish",
     "pdf.publishReply": "Publish the reply",
+    "pdf.replyNoLongerDraft": "This draft was published meanwhile. To change what everyone sees, cancel and edit the reply again.",
     "pdf.replyPublished": "Reply published",
     "pdf.redactArea": "Mark an area to redact",
     "pdf.redactAreaHelp": "Drag over what to redact, or click two opposite corners.",
