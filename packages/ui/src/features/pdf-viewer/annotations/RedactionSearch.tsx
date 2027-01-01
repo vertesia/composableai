@@ -80,11 +80,15 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
     const names = usePatternNames();
     const [text, setText] = useState('');
     const [patterns, setPatterns] = useState<PdfRedactionPattern[]>([]);
+    const [instructionText, setInstructionText] = useState('');
     const [isStarting, setIsStarting] = useState(false);
     const terms = termsOf(text);
     const { maxTerms = Number.POSITIVE_INFINITY, maxTermLength = Number.POSITIVE_INFINITY } = searches;
+    const { maxInstructionLength } = searches;
+    const instruction = maxInstructionLength === undefined ? '' : instructionText.trim();
+    const isNothing = terms.length + patterns.length + instruction.length === 0;
     const isTooMuch = terms.length > maxTerms || terms.some(({ length }) => length > maxTermLength);
-    const isHeldBack = isRunning || isStarting || isTooMuch || terms.length + patterns.length === 0;
+    const isHeldBack = isRunning || isStarting || isTooMuch || isNothing;
     return (
         <form
             id={id}
@@ -99,7 +103,11 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
                 event.preventDefault();
                 if (isHeldBack) return;
                 setIsStarting(true);
-                const isStarted = await editor.startSearch({ terms, patterns });
+                const isStarted = await editor.startSearch({
+                    terms,
+                    patterns,
+                    instruction: instruction || undefined,
+                });
                 setIsStarting(false);
                 if (isStarted) onClose();
             }}
@@ -132,6 +140,18 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
                     </FormItem>
                 ))}
             </fieldset>
+            {maxInstructionLength !== undefined && (
+                <FormItem label={t('pdf.searchInstruction')} helpText={t('pdf.searchInstructionHelp')}>
+                    <Textarea
+                        dir="auto"
+                        rows={3}
+                        maxLength={maxInstructionLength}
+                        value={instructionText}
+                        readOnly={isStarting}
+                        onChange={(event) => setInstructionText(event.target.value)}
+                    />
+                </FormItem>
+            )}
             <Button type="submit" size="xs" className="self-end" aria-disabled={isHeldBack}>
                 {t('pdf.startSearch')}
             </Button>
@@ -152,11 +172,14 @@ function SearchState({ editor, search, onShowPage }: SearchStateProps) {
         too_many: t('pdf.searchTooMany'),
         file_changed: t('pdf.searchFileChanged'),
         unreadable: t('pdf.searchUnreadable'),
+        model: t('pdf.searchNoModel'),
         error: t('pdf.searchFailed'),
     };
+    const isIncomplete = search?.status === 'done' && search.pagesToCheck.some(({ why }) => why === 'not_judged');
     const states = {
         running: t('pdf.searching'),
-        done: t('pdf.searchDone'),
+        // A search that skipped a page must not look finished.
+        done: isIncomplete ? t('pdf.searchIncomplete') : t('pdf.searchDone'),
         cancelled: t('pdf.searchStopped'),
         failed: failures[search?.failure ?? 'error'],
     };
@@ -169,13 +192,15 @@ function SearchState({ editor, search, onShowPage }: SearchStateProps) {
                     ref={statusRef}
                     role="status"
                     tabIndex={-1}
-                    className={search?.status === 'failed' ? 'text-attention' : undefined}
+                    className={search?.status === 'failed' || isIncomplete ? 'text-attention' : undefined}
                 >
                     {search && states[search.status]}
                 </p>
                 {isRunning && search.pageCount !== undefined && (
                     <span className="text-muted">
-                        {t('pdf.searchPages', { number: search.pagesRead, total: search.pageCount })}
+                        {search.pagesRechecked === undefined
+                            ? t('pdf.searchPages', { number: search.pagesRead, total: search.pageCount })
+                            : t('pdf.searchPagesAgain', { number: search.pagesRechecked, total: search.pageCount })}
                     </span>
                 )}
                 {isRunning && search.canStop && editor.annotations?.redactions?.searches?.onStop && (
@@ -234,6 +259,7 @@ function SearchResult({ search, onShowPage }: { search: PdfRedactionSearch; onSh
     const { t } = useUITranslation();
     const { status, added, alreadyMarked, pagesToCheck, isOnEarlierFile } = search;
     const toCheck = [
+        { why: 'not_judged', label: t('pdf.pagesNotJudged') },
         { why: 'no_text', label: t('pdf.pagesWithoutText') },
         { why: 'uncertain_text', label: t('pdf.pagesUncertain') },
     ].flatMap(({ why, label }) => {

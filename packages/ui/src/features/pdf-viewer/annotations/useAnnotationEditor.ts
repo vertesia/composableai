@@ -649,7 +649,7 @@ export function useAnnotationEditor(
                 setMessage(marks.length === 1 ? messages[status] : `${messages[status]} (${marks.length})`);
             }, t('pdf.redactionNotSaved')),
         /** Looks for what to redact. Its marks get the reason of the new ones. Returns whether it started. */
-        startSearch: (search: { terms: string[]; patterns: PdfRedactionPattern[] }) =>
+        startSearch: (search: { terms: string[]; patterns: PdfRedactionPattern[]; instruction?: string }) =>
             save(async () => {
                 await annotations?.redactions?.searches?.onStart?.({
                     ...search,

@@ -1643,6 +1643,33 @@ describe('the annotations of a PDF', () => {
             expect(list.queryByRole('checkbox')).toBeNull();
         });
 
+        it('tells a model what to find, where the host allows it', async () => {
+            const onStart = vi.fn(async () => {});
+            const { user } = setupMarks(withSearches({ onStart, maxInstructionLength: 10 }));
+            const list = within(await openMarks(user));
+            await user.click(list.getByRole('button', { name: 'Find what to redact' }));
+            const instruction = list.getByRole('textbox', { name: 'Describe what else to find' });
+            await user.type(instruction, '  ');
+            await user.click(list.getByRole('button', { name: 'Search' }));
+            expect(onStart).not.toHaveBeenCalled();
+            await user.type(instruction, 'Names and more');
+            await user.click(list.getByRole('button', { name: 'Search' }));
+            expect(onStart).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ terms: [], patterns: [], instruction: 'Names an' }),
+            );
+        });
+
+        it('says that a search is incomplete, and when it looks for the names again', async () => {
+            const pagesToCheck = [{ page: 2, why: 'not_judged' as const }];
+            const latest: PdfRedactionSearch = { ...searchDone, status: 'running', pagesRechecked: 1, pagesToCheck };
+            const { user, annotations, show } = setupMarks(withSearches({ latest }));
+            const list = within(await openMarks(user));
+            list.getByText('Looking for the names found: 1 of 3 pages');
+            show({ ...annotations, ...withSearches({ latest: { ...latest, status: 'done' } }) });
+            expect(list.getByRole('status').textContent).toBe('The search has ended, but it is incomplete');
+            within(list.getByRole('group', { name: 'Pages that the AI did not judge' })).getByText('Page 2');
+        });
+
         it('keeps what was written when a search does not start', async () => {
             const onStart = vi.fn(async () => {
                 throw new Error('Another one is running');
@@ -1712,6 +1739,26 @@ describe('the annotations of a PDF', () => {
             });
             const jane = [foundMark('j1', 'Jane'), foundMark('j2', 'Jane'), foundMark('j3', 'Jane', 'rejected')];
             const acme = foundMark('a1', 'Acme');
+
+            it('are in one group for a person, with the longest name, and say what has to be weighed', async () => {
+                const foundBy = { level: 'judgement' as const, group: 's1:1-0' };
+                const marks = ['J. Doe', 'Jane Doe', undefined].map((term, i) => ({
+                    ...foundMark(`p${i}`, ''),
+                    redaction: { status: 'proposed' as const, canDecide: true, foundBy: { ...foundBy, term } },
+                }));
+                const passage = {
+                    ...foundMark('x', ''),
+                    redaction: { status: 'proposed' as const, foundBy: { level: 'must' as const, group: 's1:1-1' } },
+                };
+                const { user } = setupMarks({ items: [...marks, passage] });
+                await user.click(tool('4 annotations'));
+                await user.click(tool('Redaction'));
+                const list = within(marksList());
+                list.getByRole('button', { name: 'Jane Doe (3)' });
+                expect(list.getAllByText('To weigh: this may or may not have to go')).toHaveLength(1);
+                list.getByText('Found by AI');
+                list.getByRole('button', { name: 'Accept all (3): Jane Doe' });
+            });
 
             it('are in one group for each word, which can be decided on together', async () => {
                 const { user, annotations, show, onDecide } = setupMarks({ items: [...jane, acme] });
