@@ -6400,7 +6400,8 @@ export type NotificationKind =
     | 'intake.finished'
     | 'inference_budget.exceeded'
     | 'annotation.mentioned'
-    | 'annotation.replied';
+    | 'annotation.replied'
+    | 'annotation.assigned';
 export type NotificationCategory = 'actions' | 'failures' | 'results' | 'billing' | 'comments';
 export type NotificationChannel = 'in_app';
 /** A typed reference to the item a notification is about (`{ type: 'task', id }`, ...). */

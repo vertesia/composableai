@@ -1,6 +1,7 @@
-import { Avatar, cn, Popover, PopoverAnchor, PopoverContent, Textarea } from '@vertesia/ui/core';
+import { cn, Popover, PopoverAnchor, PopoverContent, Textarea } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { type ComponentProps, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { PersonLabel } from './AnnotationParts.js';
 import { mentionQueryAt } from './mentions.js';
 import type { PdfAnnotationMention, PdfAnnotationPerson } from './types.js';
 
@@ -186,15 +187,7 @@ export function MentionTextarea({
                                 onMouseMove={() => setActive({ text, index })}
                                 onClick={() => choose(person)}
                             >
-                                <span aria-hidden="true" className="flex shrink-0">
-                                    <Avatar src={person.picture} name={person.name} size="sm" />
-                                </span>
-                                <span className="min-w-0 wrap-anywhere">
-                                    {person.name}
-                                    {person.email && person.email !== person.name && (
-                                        <span className="block text-xs text-muted">{person.email}</span>
-                                    )}
-                                </span>
+                                <PersonLabel person={person} />
                             </div>
                         ))}
                     </div>

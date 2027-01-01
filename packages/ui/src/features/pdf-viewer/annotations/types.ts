@@ -61,7 +61,7 @@ export interface PdfAnnotationMention {
     name: string;
 }
 
-/** Someone who can be mentioned. */
+/** Someone who can be mentioned or asked. */
 export interface PdfAnnotationPerson extends PdfAnnotationMention {
     email?: string;
     picture?: string;
@@ -127,7 +127,14 @@ export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
     isResolved?: boolean;
     resolvedBy?: string;
     resolvedAt?: string;
-    /** Whether the user can reply to it, resolve it and reopen it, where the host has these callbacks. */
+    /** Who opened it again after it was resolved. */
+    reopenedBy?: string;
+    reopenedAt?: string;
+    /** The ref of the user who is asked to deal with it, as `user:<id>`. */
+    assignee?: string;
+    assignedBy?: string;
+    assignedAt?: string;
+    /** Whether the user can reply to it, assign it, resolve it and reopen it, where the host has these callbacks. */
     canReply?: boolean;
     /** Of a redaction mark. */
     redaction?: {
@@ -266,7 +273,9 @@ export interface PdfAnnotations {
     onPublish?: (annotation: PdfAnnotation) => Promise<unknown>;
     /** Resolves an annotation, or reopens it. */
     onResolve?: (annotation: PdfAnnotation, isResolved: boolean) => Promise<unknown>;
-    /** Finds who can be mentioned by a part of their name, empty at first. Without it, nobody can. */
+    /** Asks a user, by their id, to deal with an annotation, or nobody any more. It needs `onFindPeople`. */
+    onAssign?: (annotation: PdfAnnotation, user?: string) => Promise<unknown>;
+    /** Finds who can be mentioned or asked by a part of their name, empty at first. Without it, nobody can. */
     onFindPeople?: (query: string, signal: AbortSignal) => Promise<PdfAnnotationPerson[]>;
     /** Gives the user all of them as a file, without the drafts. */
     onExport?: () => Promise<unknown>;

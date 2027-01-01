@@ -5,6 +5,8 @@ export interface AnnotationFilter {
     text: string;
     /** As `authorOf` tells them, or {@link AI}. */
     people: string[];
+    /** The ref of the one who is asked to deal with it. */
+    assignee?: string;
 }
 
 export const NO_FILTER: AnnotationFilter = { text: '', people: [] };
@@ -47,12 +49,14 @@ export const peopleIn = (items: PdfAnnotation[]) => [
     ...new Set(items.flatMap((item) => commentsOf(item).flatMap(({ author }) => author ?? []))),
 ];
 
-export const isFiltering = ({ text, people }: AnnotationFilter) => text.trim() !== '' || people.length > 0;
+export const isFiltering = ({ text, people, assignee }: AnnotationFilter) =>
+    text.trim() !== '' || people.length > 0 || assignee !== undefined;
 
 /** Tells which ones have what the user looks for: one comment has both the person and the text. */
-export function matcherOf({ text, people }: AnnotationFilter): (item: PdfAnnotation) => boolean {
+export function matcherOf({ text, people, assignee }: AnnotationFilter): (item: PdfAnnotation) => boolean {
     const part = fold(text.trim());
     return (item) =>
+        (assignee === undefined || item.assignee === assignee) &&
         commentsOf(item).some(
             ({ author, texts }) =>
                 (people.length === 0 || (author !== undefined && people.includes(author))) &&

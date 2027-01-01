@@ -12,6 +12,7 @@ export const NotificationKindSchema = z
         'inference_budget.exceeded',
         'annotation.mentioned',
         'annotation.replied',
+        'annotation.assigned',
     ])
     .meta({
         id: 'NotificationKind',
@@ -23,7 +24,7 @@ export const NotificationCategorySchema = z.enum(['actions', 'failures', 'result
     description:
         'Preference group of a notification: `actions` need the user (questions, approvals, tasks), `failures` ' +
         'report failed runs or intakes, `results` report successful ones, `billing` reports budget alerts, and `comments` ' +
-        'report comments on documents that mention the user or answer them.',
+        'report comments on documents that mention the user, answer them or are assigned to them.',
 });
 
 export const NotificationChannelSchema = z.enum(['in_app']).meta({
