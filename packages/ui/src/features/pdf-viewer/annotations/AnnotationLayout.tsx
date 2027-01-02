@@ -80,8 +80,6 @@ export function AnnotationLayout({
                 direction={isWide ? 'horizontal' : 'vertical'}
                 disabled={!editor.isListOpen}
                 className={clsx(
-                    // Closed, there is nothing to resize: a finger scrolls the page around it.
-                    !editor.isListOpen && 'touch-auto!',
                     // The list, which is first, is shown after the handle, and the pages before both.
                     '[&>:not(:last-child)]:order-1 [&>:first-child:not(:last-child)]:order-2',
                     // Closed, the list keeps what is being written in it and the agent, and the pages take its place.
