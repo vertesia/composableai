@@ -1166,6 +1166,7 @@
     "pdf.startTime": "Başlangıç",
     "pdf.timeInvalid": "1:02.5 gibi bir süre yazın",
     "pdf.useCurrentTime": "Geçerli zamanı kullan",
+    "pdf.agent": "Ajan",
     "pdf.annotationAdded": "Açıklama eklendi",
     "pdf.annotationChanged": "Açıklama değiştirildi",
     "pdf.annotationCount_one": "{{count}} açıklama",

@@ -25,6 +25,8 @@
 @import "./base.css";
 
 @custom-variant dark (&:is(.dark *));
+/* In a part that asks for the sizes of a side panel, such as a conversation beside a document. */
+@custom-variant compact (&:is([data-density="compact"] *));
 /* A short screen (a laptop): the root font size already shrinks there (base.css); `short:` tightens what takes
  * vertical space, such as the page header's padding. Same threshold as base.css. */
 @custom-variant short (@media (max-height: 1000px));

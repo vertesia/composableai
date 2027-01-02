@@ -30,7 +30,7 @@ if (!metafilePath || packageDirs.length === 0) {
 const metafile = JSON.parse(readFileSync(metafilePath, 'utf8'));
 const packages = collectThirdPartyLicenses(resolveMetafileInputs(metafile.inputs, process.cwd()));
 // The WebKit commit each supported Bun release builds JavaScriptCore from.
-const WEBKIT_COMMITS = { '1.4.4': 'd6375c72affe0f70222cdcb45012b10f0bf3a9d5' };
+const WEBKIT_COMMITS = { '1.5.0': '98ba5155977261a0fdb17431816ab17b7fff031b' };
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const expectedBun = read('../.bun-version').trim();

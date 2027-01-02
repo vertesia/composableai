@@ -1172,6 +1172,7 @@
     "pdf.startTime": "Début",
     "pdf.timeInvalid": "Écrivez un temps comme 1:02.5",
     "pdf.useCurrentTime": "Utiliser le temps actuel",
+    "pdf.agent": "Agent",
     "pdf.annotationAdded": "Annotation ajoutée",
     "pdf.annotationChanged": "Annotation modifiée",
     "pdf.annotationCount_many": "{{count}} annotations",
