@@ -8,6 +8,7 @@ import { type DocumentSelection, useOptionalDocumentSelection } from './Document
 import { DocumentTableColumn, type ExtendedColumnLayout } from './layout/DocumentTableColumn';
 import { defaultObjectsLayout } from './layout/defaultLayouts';
 import { DocumentGridView, type DocumentSort, DocumentTableView } from './layout/documentLayout';
+import { useObjectCompanions } from './ObjectCompanionContext';
 import { isForeignObject, useObjectOrigins } from './ObjectOriginContext';
 import { useDocumentSearch } from './search/DocumentSearchContext';
 import { DocumentUploadModal, type FileWithMetadata, useSmartFileUploadProcessing } from './upload';
@@ -350,7 +351,7 @@ interface DocumentTableImplProps {
     emptyMessage?: React.ReactNode;
 }
 function DocumentTableImpl({
-    objects,
+    objects: loaded,
     layout = defaultObjectsLayout,
     isLoading,
     onRowClick,
@@ -366,6 +367,12 @@ function DocumentTableImpl({
 }: DocumentTableImplProps) {
     const selection = useOptionalDocumentSelection();
     const origins = useObjectOrigins();
+    const companions = useObjectCompanions();
+    // Here, so that selecting several rows does not take one that is not shown.
+    const objects = useMemo(
+        () => (companions ? loaded.filter((object) => !companions.isHidden(object)) : loaded),
+        [companions, loaded],
+    );
 
     const _onSelectionChange = (object: ContentObjectItem, ev: ChangeEvent<HTMLInputElement>) => {
         if (selection) {
