@@ -3,6 +3,7 @@ import { ItemCell } from '@vertesia/ui/layout';
 import { ContentSourceIcon } from '../components/ContentSourceIcon';
 import { ObjectCover } from '../components/ObjectCover';
 import { SharedFromBadge } from '../components/SharedFromBadge';
+import { useObjectCompanions } from '../ObjectCompanionContext';
 import { useObjectPreview } from '../ObjectPreviewContext';
 
 interface ObjectCellProps {
@@ -17,6 +18,7 @@ interface ObjectCellProps {
  * them fit; the preview and the page show it.
  */
 export function ObjectCell({ object, onOpen }: ObjectCellProps) {
+    const companions = useObjectCompanions();
     const pageHref = useObjectPreview()?.pageHref;
     const title = stringValue(object.properties?.title) ?? object.name ?? object.id;
 
@@ -34,6 +36,7 @@ export function ObjectCell({ object, onOpen }: ObjectCellProps) {
         >
             <ContentSourceIcon source={object.content?.source} className="size-3.5 shrink-0" />
             <SharedFromBadge object={object} />
+            {companions?.renderBadge(object)}
         </ItemCell>
     );
 }

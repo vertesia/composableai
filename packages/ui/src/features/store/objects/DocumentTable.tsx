@@ -3,11 +3,12 @@ import { Spinner, useToast } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { DropZone } from '@vertesia/ui/widgets';
 import clsx from 'clsx';
-import { type ChangeEvent, useMemo, useState } from 'react';
+import { type ChangeEvent, useEffect, useMemo, useState } from 'react';
 import { type DocumentSelection, useOptionalDocumentSelection } from './DocumentSelectionProvider';
 import { DocumentTableColumn, type ExtendedColumnLayout } from './layout/DocumentTableColumn';
 import { defaultObjectsLayout } from './layout/defaultLayouts';
 import { DocumentGridView, type DocumentSort, DocumentTableView } from './layout/documentLayout';
+import { useObjectCompanions, useShownObjects } from './ObjectCompanionContext';
 import { isForeignObject, useObjectOrigins } from './ObjectOriginContext';
 import { useDocumentSearch } from './search/DocumentSearchContext';
 import { DocumentUploadModal, type FileWithMetadata, useSmartFileUploadProcessing } from './upload';
@@ -350,7 +351,7 @@ interface DocumentTableImplProps {
     emptyMessage?: React.ReactNode;
 }
 function DocumentTableImpl({
-    objects,
+    objects: loaded,
     layout = defaultObjectsLayout,
     isLoading,
     onRowClick,
@@ -366,6 +367,16 @@ function DocumentTableImpl({
 }: DocumentTableImplProps) {
     const selection = useOptionalDocumentSelection();
     const origins = useObjectOrigins();
+    const companions = useObjectCompanions();
+    // Here, so that selecting several rows does not take one that is not shown.
+    const objects = useShownObjects(loaded);
+    // One that was selected before its companion came would stay in every action, with no row to take it out.
+    useEffect(() => {
+        if (!companions || !selection) return;
+        for (const object of loaded) {
+            if (selection.isSelected(object.id) && companions.isHidden(object)) selection.remove(object.id);
+        }
+    }, [companions, loaded, selection]);
 
     const _onSelectionChange = (object: ContentObjectItem, ev: ChangeEvent<HTMLInputElement>) => {
         if (selection) {

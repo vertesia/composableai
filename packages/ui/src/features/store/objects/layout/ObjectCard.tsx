@@ -9,6 +9,7 @@ import { ContentSourceIcon } from '../components/ContentSourceIcon';
 import { ObjectCover } from '../components/ObjectCover';
 import { ObjectStatusBadge } from '../components/ObjectStatusBadge';
 import { SharedFromBadge } from '../components/SharedFromBadge';
+import { useObjectCompanions } from '../ObjectCompanionContext';
 import { useObjectPreview } from '../ObjectPreviewContext';
 
 interface ObjectCardProps {
@@ -38,6 +39,7 @@ interface ObjectCardProps {
  */
 export function ObjectCard({ object, selected, highlighted, onOpen, select, children }: ObjectCardProps) {
     const { formatRelativeTime, formatDateTime } = useLocaleFormat();
+    const companions = useObjectCompanions();
     const pageHref = useObjectPreview()?.pageHref;
     const title =
         typeof object.properties?.title === 'string' && object.properties.title
@@ -76,10 +78,11 @@ export function ObjectCard({ object, selected, highlighted, onOpen, select, chil
                 <CheckIcon className="absolute inset-e-3.5 top-3.5 size-4 rounded-full bg-background text-info" />
             )}
             <div className="flex min-w-0 flex-col gap-0.5 px-1 pb-1">
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <CopyableId id={object.id} href={pageHref?.(object)} />
                     <ContentSourceIcon source={object.content?.source} className="size-3.5 shrink-0" />
                     <SharedFromBadge object={object} />
+                    {companions?.renderBadge(object)}
                 </div>
                 {onOpen ? (
                     // A raw button: the card's title as text that opens it, which Button's base styles (centred,
