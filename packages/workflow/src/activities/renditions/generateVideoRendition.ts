@@ -19,7 +19,9 @@ import {
     commandFailureLog,
     execOnVideoInput,
     parseDuration,
+    resolveDisplayDimensions,
     type VideoInput,
+    type VideoStreamDimensions,
 } from '../media/videoSource.js';
 
 interface GenerateVideoRenditionParams extends ImageRenditionParams {}
@@ -45,13 +47,13 @@ export async function getVideoMetadata(source: VideoInput | string): Promise<Vid
     try {
         const { stdout } = await execOnVideoInput(input, 'ffprobe', buildProbeArgs(input));
         const metadata = JSON.parse(stdout) as {
-            streams?: Array<{
-                codec_type?: string;
-                duration?: string;
-                width?: number;
-                height?: number;
-                tags?: { DURATION?: string };
-            }>;
+            streams?: Array<
+                VideoStreamDimensions & {
+                    codec_type?: string;
+                    duration?: string;
+                    tags?: { DURATION?: string };
+                }
+            >;
             format?: { duration?: string };
         };
 
@@ -61,14 +63,12 @@ export async function getVideoMetadata(source: VideoInput | string): Promise<Vid
             videoStream?.duration ?? videoStream?.tags?.DURATION,
             metadata.format?.duration,
         );
-        const width = videoStream?.width || 0;
-        const height = videoStream?.height || 0;
 
         if (!videoStream || duration <= 0) {
             throw ApplicationFailure.nonRetryable('Video has no usable stream or duration', UNUSABLE_VIDEO_CONTENT);
         }
 
-        return { duration, width, height };
+        return { duration, ...resolveDisplayDimensions(videoStream) };
     } catch (error) {
         rethrowIfActivityStopped(error);
         const message = `Failed to get video metadata: ${error instanceof Error ? error.message : 'Unknown error'}`;

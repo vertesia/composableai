@@ -87,6 +87,29 @@ export function parseDuration(value: string | undefined): number | undefined {
     return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
 }
 
+/** The fields of an ffprobe video stream that state its picture size. */
+export interface VideoStreamDimensions {
+    width?: number;
+    height?: number;
+    /** Shape of a stored pixel, as `num:den`; `0:1` or absent when the file states none. */
+    sample_aspect_ratio?: string;
+    /** A video recorded on a phone held upright has its rotation, in degrees, in an entry here. */
+    side_data_list?: Array<{ rotation?: number }>;
+}
+
+/**
+ * The size a video stream is displayed at, 0 by 0 when unknown: its stored size with square pixels, and with the sides
+ * swapped for a quarter turn. ffmpeg applies the rotation before its filters, so they see the video this way up. Like
+ * ffmpeg, this ignores the legacy `rotate` tag.
+ */
+export function resolveDisplayDimensions(stream: VideoStreamDimensions): { width: number; height: number } {
+    const [num, den] = (stream.sample_aspect_ratio ?? '1:1').split(':').map(Number);
+    const width = Math.round((stream.width || 0) * (num > 0 && den > 0 ? num / den : 1));
+    const height = stream.height || 0;
+    const rotation = stream.side_data_list?.find((entry) => entry.rotation !== undefined)?.rotation ?? 0;
+    return Math.abs(rotation) % 180 === 90 ? { width: height, height: width } : { width, height };
+}
+
 export function videoInputLocation(input: VideoInput): string {
     return input.kind === 'url' ? input.url : input.path;
 }
