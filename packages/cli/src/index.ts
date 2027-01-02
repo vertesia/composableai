@@ -37,6 +37,7 @@ import { configureGitAuth, serveGitCredential } from './profiles/git.js';
 import { AVAILABLE_REGIONS, config, DEFAULT_REGION, getConfigFile } from './profiles/index.js';
 import { listProjects, projectInferenceBudget, useProject } from './projects/index.js';
 import { registerQuotaCommand } from './quota/index.js';
+import { registerRecordsCommand } from './records/index.js';
 import runInteraction from './run/index.js';
 import { registerRunsCommand } from './runs/index.js';
 import { registerSchedulesCommand } from './schedules/index.js';
@@ -215,6 +216,7 @@ program
     .action((interaction: string, options: Record<string, unknown>) => runInteraction(program, interaction, options));
 registerRunsCommand(program);
 registerSchedulesCommand(program);
+registerRecordsCommand(program);
 
 registerAppsCommand(program);
 registerAgentsCommand(program);
