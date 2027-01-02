@@ -1,6 +1,6 @@
+import { pictureGeometry } from '@vertesia/common';
 import { Center, Spinner } from '@vertesia/ui/core';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { pictureGeometry } from './annotations/picture.js';
 import type { PdfThumbnailListProps } from './PdfPageRenderer.js';
 import { createPageLayout, type PdfViewRotation, turnedAspectRatio } from './pageLayout.js';
 import { turnedBox } from './turnedBox.js';

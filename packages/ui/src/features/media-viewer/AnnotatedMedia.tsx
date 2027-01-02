@@ -1,3 +1,4 @@
+import { pictureGeometry } from '@vertesia/common';
 import { Button, cn, useFullscreenLayer } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { Maximize2, MessageSquarePlus, X } from 'lucide-react';
@@ -21,7 +22,7 @@ import {
     AnnotationToolbar,
     AnnotationVisibilityButton,
 } from '../pdf-viewer/annotations/AnnotationToolbar.js';
-import { PictureContext, pictureGeometry } from '../pdf-viewer/annotations/picture.js';
+import { PictureContext } from '../pdf-viewer/annotations/picture.js';
 import { PlayerContext, roundTime } from '../pdf-viewer/annotations/time.js';
 import type { PdfAnnotation, PdfAnnotations } from '../pdf-viewer/annotations/types.js';
 import {
