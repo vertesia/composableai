@@ -5,11 +5,15 @@ const objectId = z.string().regex(/^[a-fA-F0-9]{24}$/);
 const timestamp = z.string().meta({ format: 'date-time' });
 const connection = OidcFederationConnectionPayloadSchema.shape;
 
-export const ServiceAccountAccessSchema = z.enum(['run_operator']).meta({
-    id: 'ServiceAccountAccess',
-    description:
-        'What a service account may do in its projects. `run_operator` reads and stops agent runs, private ones included, and nothing else.',
-});
+export const ServiceAccountAccessSchema = z
+    .enum(['run_operator', 'reader', 'consumer', 'executor', 'developer', 'manager'])
+    .meta({
+        id: 'ServiceAccountAccess',
+        description:
+            'What a service account may do in its projects. `run_operator` reads and stops agent runs, private ones included, ' +
+            'and nothing else. The others are project roles: it can do what the role allows, except manage API keys, event ' +
+            'subscriptions, schedules, content sources and project settings.',
+    });
 
 export const CreateServiceAccountPayloadSchema = z
     .strictObject({
@@ -30,7 +34,8 @@ export const CreateServiceAccountPayloadSchema = z
 
 export const UpdateServiceAccountPayloadSchema = CreateServiceAccountPayloadSchema.extend({
     status: z.enum(['active', 'disabled']).meta({
-        description: 'A disabled service account gets no token. The tokens it has end within 5 minutes.',
+        description:
+            'A disabled service account gets no token, and the work it started is stopped. The tokens it has end within 5 minutes.',
     }),
 }).meta({ id: 'UpdateServiceAccountPayload', description: 'Replaces the settings of a service account.' });
 
@@ -40,6 +45,11 @@ export const ServiceAccountSchema = UpdateServiceAccountPayloadSchema.extend({
     }),
     account_id: objectId,
     all_projects: z.boolean(),
+    permissions: z.array(z.string()).meta({
+        description:
+            'What it holds in its projects: the permissions of its role when it was last saved. A permission added to the ' +
+            'role later needs another save.',
+    }),
     created_by: z.string(),
     updated_by: z.string(),
     created_at: timestamp,

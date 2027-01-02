@@ -19,7 +19,9 @@ const accepted = (component: Parameters<typeof validateApiRequest>[0], value: un
 describe('service account contracts', () => {
     it('takes one of the known accesses, and nothing that the record decides', () => {
         expect(accepted('CreateServiceAccountPayload', account)).toBe(true);
-        expect(accepted('CreateServiceAccountPayload', { ...account, access: 'manager' })).toBe(false);
+        expect(accepted('CreateServiceAccountPayload', { ...account, access: 'manager' })).toBe(true);
+        expect(accepted('CreateServiceAccountPayload', { ...account, access: 'admin' })).toBe(false);
+        expect(accepted('CreateServiceAccountPayload', { ...account, permissions: [] })).toBe(false);
         expect(accepted('CreateServiceAccountPayload', { ...account, status: 'deleted' })).toBe(false);
         expect(accepted('UpdateServiceAccountPayload', { ...account, status: 'deleted' })).toBe(false);
         expect(accepted('UpdateServiceAccountPayload', { ...account, status: 'disabled' })).toBe(true);

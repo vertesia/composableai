@@ -8732,7 +8732,7 @@ export type UpdateSecretRequest = {
 export type DeleteSecretResponse = {
     ok: boolean;
 };
-export type ServiceAccountAccess = 'run_operator';
+export type ServiceAccountAccess = 'run_operator' | 'reader' | 'consumer' | 'executor' | 'developer' | 'manager';
 /** The identity of a service that calls the API as itself, with no user signed in. */
 export type ServiceAccount = {
     name: string;
@@ -8743,6 +8743,7 @@ export type ServiceAccount = {
     status: 'active' | 'disabled';
     id: string;
     account_id: string;
+    permissions: string[];
     created_by: string;
     updated_by: string;
     created_at: string;
