@@ -617,7 +617,9 @@ function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, 
     const surfaceRef = useRef<HTMLDivElement>(null);
     const crosshairRef = useRef<SVGCircleElement>(null);
     const helpId = useId();
-    useEffect(() => keepStillForOneFinger(surfaceRef.current), []);
+    const isDragged = drawBetween !== undefined || isFreehand;
+    // Not with a tool that only takes taps: one finger then scrolls, and one that shakes a little still taps.
+    useEffect(() => (isDragged ? keepStillForOneFinger(surfaceRef.current) : undefined), [isDragged]);
     /** Where the keyboard is. */
     const [crosshair, setCrosshair] = useState<PdfPoint>();
     const [pointer, setPointer] = useState<PdfPoint>();
@@ -752,7 +754,7 @@ function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, 
                 hasDragged.current = false;
                 // The pointer draws from now on.
                 setCrosshair(undefined);
-                if (!(drawBetween || isFreehand) || event.button !== 0) return;
+                if (!isDragged || event.button !== 0) return;
                 event.currentTarget.setPointerCapture(event.pointerId);
                 pressed.current = { pointerId: event.pointerId, at: pointOf(event) };
                 strokeRef.current = [clampPoint(pointOf(event), turned)];

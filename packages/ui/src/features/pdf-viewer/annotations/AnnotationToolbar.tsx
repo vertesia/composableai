@@ -130,8 +130,8 @@ export function AnnotationToolbar({ editor, currentPage }: { editor: AnnotationE
                         variant="outline"
                         size="xs"
                         className="shrink-0 any-pointer-coarse:h-9 any-pointer-coarse:px-4"
-                        // The text that is selected stays selected, to be marked.
-                        onMouseDown={(event) => event.preventDefault()}
+                        // The text that a finger selected stays selected, to be marked.
+                        onMouseDown={(event) => editor.hasTextToMark() && event.preventDefault()}
                         onClick={moving ? editor.stop : editor.finish}
                     >
                         {moving ? t('modal.cancel') : t('pdf.done')}
