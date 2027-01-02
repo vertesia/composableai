@@ -2424,6 +2424,47 @@ describe('the annotations of a PDF', () => {
                 screen.getByText('Page 1, mark m1, request none');
             });
 
+            it('shows a mark that is chosen on its page in the list, once the conversation is closed', async () => {
+                const { user } = await openWith([marks[0]]);
+                const at = { clientX: 150, clientY: 150 };
+                const clickMark = () => {
+                    fireEvent.pointerDown(screen.getByTestId('page-1'), at);
+                    fireEvent.click(screen.getByTestId('page-1'), at);
+                };
+                await user.click(tool('Agent'));
+                clickMark();
+                screen.getByText('Page 1, mark m1, request none');
+                expect(tool('Agent').getAttribute('aria-pressed')).toBe('true');
+                await user.click(tool('1 annotation'));
+                clickMark();
+                await waitFor(() => expect(marksList().classList.contains('hidden')).toBe(false));
+            });
+
+            it('scrolls to the chosen mark each time that the list of marks is shown', async () => {
+                const { user, list } = await openWith([marks[0]]);
+                await user.click(list.getByRole('button', { name: /^Go to the redaction mark/ }));
+                const scroll = vi.mocked(Element.prototype.scrollIntoView);
+                const isListScrolled = () =>
+                    scroll.mock.contexts.some((element) => marksList().contains(element as Node));
+                scroll.mockClear();
+                await user.click(tool('Annotations'));
+                expect(isListScrolled()).toBe(false);
+                await user.click(tool('Redaction'));
+                expect(isListScrolled()).toBe(true);
+            });
+
+            it('keeps the focus in the panel when the row of its views goes away with the conversation', async () => {
+                const redactions = { canAdd: false, renderAssistant };
+                const { user, annotations, show } = setupMarks({ items: [marks[0]], canAdd: false, redactions });
+                await user.click(tool('1 annotation'));
+                await user.click(tool('Agent'));
+                await user.click(tool('Redaction'));
+                expect(document.activeElement).toBe(tool('Redaction'));
+                show({ ...annotations, redactions: { ...redactions, renderAssistant: undefined } });
+                expect(screen.queryByRole('button', { name: 'Redaction' })).toBeNull();
+                expect(document.activeElement).not.toBe(document.body);
+            });
+
             it('says how far a search is above the list and the conversation, not above the annotations', async () => {
                 const { redactions } = withSearches({ latest: searchDone });
                 const { user } = setupMarks({

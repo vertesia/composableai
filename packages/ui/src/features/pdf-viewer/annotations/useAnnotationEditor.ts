@@ -835,8 +835,9 @@ export function useAnnotationEditor(
             if (tool) return;
             const hit = annotationAt(page, x, y);
             setSelectedId(hit?.id);
-            // The user can tell the agent about the mark that they choose.
-            if (hit && !(isWriting && isUnsaved) && !(showsAgent && hit.redaction)) listOf(hit);
+            // The user can tell the agent about the mark that they choose, while they see the conversation.
+            const staysWithAgent = showsAgent && isListOpen && hit?.redaction;
+            if (hit && !(isWriting && isUnsaved) && !staysWithAgent) listOf(hit);
             clearTimeout(listTimer.current);
             if (clickCount === 2 && hit?.canEdit && !(isWriting && isUnsaved)) {
                 // The word under it is not what the user wants.

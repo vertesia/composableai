@@ -37,13 +37,14 @@ export function AnnotationPanel({ editor, onShowPage, currentPage, pageCount }: 
     const [titleBar, setTitleBar] = useState<HTMLElement | null>(null);
     const agentButton = useRef<HTMLButtonElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
-    // The conversation can go away by itself, with its tab.
+    // The conversation can go away by itself, with its tab. Then a tab that is left alone goes away too.
+    const hasAgent = renderAssistant !== undefined;
     useEffect(() => {
-        if (!showsAgent) return;
+        if (!hasAgent) return;
         return () => {
             if (isFocusLost()) panelRef.current?.focus();
         };
-    }, [showsAgent]);
+    }, [hasAgent]);
     /** From a button of the list, which is hidden then. */
     const goToAgent = () => {
         editor.showAgent();

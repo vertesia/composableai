@@ -587,8 +587,8 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
             else leave.current();
         };
     }, [isDeciding]);
-    // Chosen on its page: the item may be out of view in the list, or the list hidden by the conversation.
-    const isListShown = !editor.showsAgent;
+    // Chosen on its page: the item may be out of view in the list, or the list hidden by another one.
+    const isListShown = editor.listsRedactions && !editor.showsAgent;
     // biome-ignore lint/correctness/useExhaustiveDependencies: the selected one can be revealed again
     useEffect(() => {
         if (isSelected && isListShown) itemRef.current?.scrollIntoView({ block: 'nearest' });
