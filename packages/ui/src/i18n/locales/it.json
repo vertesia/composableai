@@ -1168,6 +1168,7 @@
     "pdf.endBeforeStart": "La fine deve essere dopo l'inizio",
     "pdf.endTime": "Fine",
     "pdf.endTimePlaceholder": "Facoltativa",
+    "pdf.startAfterEnd": "La registrazione dura solo {{time}}",
     "pdf.startTime": "Inizio",
     "pdf.timeInvalid": "Scrivi un tempo come 1:02.5",
     "pdf.useCurrentTime": "Usa il tempo attuale",

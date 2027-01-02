@@ -1,12 +1,12 @@
 import { Button, Input, Textarea } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { Move } from 'lucide-react';
-import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { isFocusLost } from './focus.js';
 import { MentionTextarea } from './MentionTextarea.js';
 import { hasMentionStart, mentionsIn } from './mentions.js';
 import { TimeField } from './TimeField.js';
-import { formatTime, parseTime } from './time.js';
+import { formatTime, PlayerContext, parseTime } from './time.js';
 import type { PdfAnnotation, PdfAnnotationMention, PdfAnnotations, PdfAnnotationTime } from './types.js';
 import { ANNOTATION_COLORS, type AnnotationEditor, type WrittenText } from './useAnnotationEditor.js';
 
@@ -92,7 +92,11 @@ export function AnnotationForm({
     const endTime = end.hasChanges ? parseTime(end.value) : savedTime?.end;
     const isEndMissing = !end.value.trim();
     const time = startTime === undefined ? undefined : { start: startTime, ...(isEndMissing ? {} : { end: endTime }) };
-    const startError = savedTime && startTime === undefined ? t('pdf.timeInvalid') : undefined;
+    const duration = useContext(PlayerContext)?.getDuration();
+    let startError: string | undefined;
+    if (savedTime && startTime === undefined) startError = t('pdf.timeInvalid');
+    else if (start.hasChanges && startTime !== undefined && duration !== undefined && startTime > duration)
+        startError = t('pdf.startAfterEnd', { time: formatTime(Math.floor(duration * 1000) / 1000) });
     let endError: string | undefined;
     if (savedTime && !isEndMissing) {
         if (endTime === undefined) endError = t('pdf.timeInvalid');

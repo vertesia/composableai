@@ -68,15 +68,20 @@ export function VideoPanel({
         !webRendition &&
         !isOriginalWebSupported;
 
+    const file = url ?? source ?? `${object?.id}:${object?.content?.source}:${object?.content?.etag}`;
+    const shownFile = useRef<string>(undefined);
     useEffect(() => {
+        // A copy of the same file that is made meanwhile replaces it in the player: a comment that is being written stays.
+        if (shownFile.current !== file) {
+            setVideoUrl(undefined);
+            setPosterUrl(undefined);
+        }
+        shownFile.current = file;
         if (url && !client.files.isAuthenticatedDownloadUrl?.(url)) {
             setVideoUrl(url);
             setIsLoading(false);
             return;
         }
-
-        setVideoUrl(undefined);
-        setPosterUrl(undefined);
 
         const load = async () => {
             try {
@@ -115,7 +120,7 @@ export function VideoPanel({
         } else {
             setIsLoading(false);
         }
-    }, [url, source, object, webRendition, isOriginalWebSupported, client, browserFileUrl]);
+    }, [file, url, source, object, webRendition, isOriginalWebSupported, client, browserFileUrl]);
 
     useEffect(() => {
         if (!poster?.content?.source) return;
@@ -137,7 +142,7 @@ export function VideoPanel({
         );
     }
 
-    if (isLoading) {
+    if (isLoading && !videoUrl) {
         return (
             <div className={cn('flex h-[400px] items-center justify-center', className)}>
                 <Spinner size="md" />

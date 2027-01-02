@@ -26,5 +26,7 @@ it('is short in a list, and never later than the time', () => {
 
 it('reads what a person types, and nothing else', () => {
     expect([' 75 ', '75,5', '1:5', '0:1:2'].map(parseTime)).toEqual([75, 75.5, 65, 62]);
+    // With the digits of a Japanese, an Arabic and a Persian keyboard.
+    expect(['１：０２．５', '١:٠٢٫٥', '۱:۰۲٫۵'].map(parseTime)).toEqual([62.5, 62.5, 62.5]);
     for (const text of ['', 'abc', '-1', '1:', '1:2:3:4', '1e3']) expect(parseTime(text)).toBeUndefined();
 });

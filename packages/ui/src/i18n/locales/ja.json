@@ -1162,6 +1162,7 @@
     "pdf.endBeforeStart": "終了は開始より後にしてください",
     "pdf.endTime": "終了",
     "pdf.endTimePlaceholder": "任意",
+    "pdf.startAfterEnd": "録画・録音の長さは {{time}} です",
     "pdf.startTime": "開始",
     "pdf.timeInvalid": "1:02.5 のように時間を入力してください",
     "pdf.useCurrentTime": "現在の時間を使用",

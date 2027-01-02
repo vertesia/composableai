@@ -105,11 +105,15 @@ export function AudioPanel({
     const showsObjectFallbackEmpty =
         !!object && object.metadata?.type === ContentNature.Audio && !audioRendition && !isOriginalWebSupported;
 
+    const file = url ?? source ?? `${object?.id}:${object?.content?.source}:${object?.content?.etag}`;
+    const shownFile = useRef<string>(undefined);
     useEffect(() => {
         let generatedUrl: string | undefined;
         const controller = new AbortController();
         const { signal } = controller;
-        setAudioUrl(undefined);
+        // A copy of the same file that is made meanwhile replaces it in the player: a comment that is being written stays.
+        if (shownFile.current !== file || audio) setAudioUrl(undefined);
+        shownFile.current = file;
 
         const setPlayableUrl = async (downloadUrl: string) => {
             signal.throwIfAborted();
@@ -175,7 +179,7 @@ export function AudioPanel({
                 URL.revokeObjectURL(generatedUrl);
             }
         };
-    }, [url, source, object, audio, audioRendition, isOriginalWebSupported, client, browserFileUrl]);
+    }, [file, url, source, object, audio, audioRendition, isOriginalWebSupported, client, browserFileUrl]);
 
     if (showsObjectFallbackEmpty) {
         return (
@@ -188,7 +192,7 @@ export function AudioPanel({
         );
     }
 
-    if (isLoading) {
+    if (isLoading && !audioUrl) {
         return (
             <div className={`flex justify-center items-center h-[200px] ${className ?? ''}`.trim()}>
                 <Spinner size="md" />
