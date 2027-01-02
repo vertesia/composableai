@@ -599,7 +599,7 @@ export function PdfPageSlider({
                                 // Where the left of a picture is must not depend on the language of the page.
                                 dir={isPicture ? 'ltr' : undefined}
                                 className={clsx(
-                                    'col-start-2 row-start-1 flex flex-col items-center-safe overflow-y-auto bg-muted px-2 [overflow-anchor:none]',
+                                    'peer col-start-2 row-start-1 flex flex-col items-center-safe overflow-y-auto bg-muted px-2 [overflow-anchor:none]',
                                     // The width of the pages must not depend on whether they need a scrollbar.
                                     '[scrollbar-gutter:stable]',
                                     compact ? 'gap-1' : 'gap-2',
@@ -639,6 +639,10 @@ export function PdfPageSlider({
                                     />
                                 )}
                             </div>
+                            {/* The ring of a zoomed picture is out of view */}
+                            {isPicture && zoom > DEFAULT_ZOOM && (
+                                <div className="pointer-events-none relative col-start-2 row-start-1 ring-inset ring-ring peer-has-[>[role=group]:focus-visible]:ring-2" />
+                            )}
                         </ResizablePanel>
                     </ResizablePanelGroup>
                 </div>

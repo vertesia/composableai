@@ -136,6 +136,15 @@ describe('a picture in the viewer', () => {
         expect(getOriginal).toHaveBeenCalledOnce();
     });
 
+    it('takes the original of a narrow one, whose short side was rounded', async () => {
+        originalSize = { width: 6000, height: 40 };
+        const { image, load } = await setup([200, 2], undefined, async () => ORIGINAL);
+        load();
+        await screen.findByRole('group');
+        for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+        await waitFor(() => expect(image().getAttribute('src')).toBe(ORIGINAL));
+    });
+
     it('loads the original once when the zoom goes down and up again meanwhile', async () => {
         let resolve = (_url: string) => {};
         const getOriginal = vi.fn(() => new Promise<string>((done) => (resolve = done)));

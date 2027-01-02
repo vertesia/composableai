@@ -12,7 +12,7 @@ export interface PagePicture {
     getOriginal?: () => Promise<string>;
 }
 
-// How much the proportions of a copy may differ from those of its original: its sides are rounded to pixels (chosen)
+// How much the proportions of a copy may differ from those of its original, beside the rounding to pixels (chosen)
 const MAX_RATIO_DIFFERENCE = 0.02;
 
 interface PicturePageProps
@@ -65,7 +65,7 @@ export function PicturePage({
         isZoomed && size !== undefined && (drawnWidth ?? 0) * (window.devicePixelRatio || 1) > size.width;
     const wantsOriginal = isTooSmall && getOriginal !== undefined && original === undefined;
     useEffect(() => {
-        if (!wantsOriginal || !getOriginal || !aspectRatio) return;
+        if (!wantsOriginal || !getOriginal || !size) return;
         let isActive = true;
         const load = async () => {
             const loaded = new Image();
@@ -79,8 +79,11 @@ export function PicturePage({
             (loaded) => {
                 if (!isActive) return;
                 // A copy made by an earlier version can lie on its side: what is drawn on it would not fit the original.
-                const ratio = loaded.naturalWidth / loaded.naturalHeight / aspectRatio;
-                if (Math.abs(ratio - 1) <= MAX_RATIO_DIFFERENCE) setOriginal(loaded.src);
+                const { width, height } = size;
+                const ratio = (loaded.naturalWidth * height) / (loaded.naturalHeight * width);
+                // The short side of a narrow one can be rounded by more than that.
+                const maxDifference = Math.max(MAX_RATIO_DIFFERENCE, 1 / Math.min(width, height));
+                if (Math.abs(ratio - 1) <= maxDifference) setOriginal(loaded.src);
             },
             (error: unknown) => {
                 loadingRef.current = undefined;
@@ -90,7 +93,7 @@ export function PicturePage({
         return () => {
             isActive = false;
         };
-    }, [wantsOriginal, getOriginal, aspectRatio]);
+    }, [wantsOriginal, getOriginal, size]);
 
     const image = (
         <img
