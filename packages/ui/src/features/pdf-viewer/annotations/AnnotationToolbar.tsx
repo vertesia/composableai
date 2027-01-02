@@ -102,7 +102,7 @@ export function AnnotationToolbar({ editor, currentPage }: { editor: AnnotationE
                                     data-tool={type}
                                     variant={tool === type ? 'secondary' : 'ghost'}
                                     size="xs"
-                                    className="shrink-0"
+                                    className="shrink-0 any-pointer-coarse:h-9 any-pointer-coarse:w-10"
                                     title={label}
                                     tooltipPlacement="right"
                                     aria-pressed={tool === type}
@@ -129,7 +129,9 @@ export function AnnotationToolbar({ editor, currentPage }: { editor: AnnotationE
                     <Button
                         variant="outline"
                         size="xs"
-                        className="shrink-0"
+                        className="shrink-0 any-pointer-coarse:h-9 any-pointer-coarse:px-4"
+                        // The text that a finger selected stays selected, to be marked.
+                        onMouseDown={(event) => editor.hasTextToMark() && event.preventDefault()}
                         onClick={moving ? editor.stop : editor.finish}
                     >
                         {moving ? t('modal.cancel') : t('pdf.done')}

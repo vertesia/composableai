@@ -239,6 +239,8 @@ export function useAnnotationEditor(
     }, []);
     /** Drops what the pointer is drawing, while it is pressed. */
     const cancelDrag = useRef<() => void>(undefined);
+    /** Whether a finger was the last to press a page. */
+    const isByFinger = useRef(false);
     /** The annotation that its page brings into view, once. */
     const toReveal = useRef<string>(undefined);
     const [revealCount, setRevealCount] = useState(0);
@@ -490,6 +492,13 @@ export function useAnnotationEditor(
         placeShape(page, { type, quads: quadsOf(displayed, shown.turned) }, quote);
         document.getSelection()?.removeAllRanges();
         return true;
+    };
+    /** The text that a finger selected to mark it with this tool: the browser sends no event of a mouse for it. */
+    const rangeToMark = () => (isMarkTool(tool) && isByFinger.current ? selectedRange() : undefined);
+    const markSelected = () => {
+        const range = rangeToMark();
+        if (!range || !isMarkTool(tool)) return false;
+        return mark(tool, range);
     };
 
     const twoPointTool = twoPointToolOf(tool, moving !== undefined);
@@ -751,6 +760,8 @@ export function useAnnotationEditor(
         pages,
         setGeometry,
         cancelDrag,
+        isByFinger,
+        hasTextToMark: () => rangeToMark() !== undefined,
         scrollRef,
         toReveal,
         toFocus,
@@ -846,7 +857,11 @@ export function useAnnotationEditor(
         },
         start,
         stop,
-        finish,
+        /** Ends the use of a tool, for the user. */
+        finish() {
+            markSelected();
+            finish();
+        },
         change,
         addPoint,
         addStep,
@@ -865,8 +880,10 @@ export function useAnnotationEditor(
                 setListsRedactions(true);
                 setIsListOpen(true);
             }
+            // What was selected with another tool is for that one.
+            const isMarked = markSelected();
             const range = selectedRange();
-            if (range && isMarkTool(next) && mark(next, range)) return;
+            if (!isMarked && range && isMarkTool(next) && mark(next, range)) return;
             if (tool === next && !moving) finish();
             else start(next);
         },
