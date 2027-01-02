@@ -1166,6 +1166,7 @@
     "pdf.startTime": "시작",
     "pdf.timeInvalid": "1:02.5와 같이 시간을 입력하세요",
     "pdf.useCurrentTime": "현재 시간 사용",
+    "pdf.agent": "에이전트",
     "pdf.annotationAdded": "주석을 추가했습니다",
     "pdf.annotationChanged": "주석을 변경했습니다",
     "pdf.annotationCount_one": "주석 {{count}}개",

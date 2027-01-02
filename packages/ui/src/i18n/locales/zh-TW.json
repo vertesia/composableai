@@ -1166,6 +1166,7 @@
     "pdf.startTime": "開始",
     "pdf.timeInvalid": "請輸入時間，例如 1:02.5",
     "pdf.useCurrentTime": "使用目前時間",
+    "pdf.agent": "代理",
     "pdf.annotationAdded": "已新增註解",
     "pdf.annotationChanged": "已變更註解",
     "pdf.annotationCount_one": "{{count}} 則註解",

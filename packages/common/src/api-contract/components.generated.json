@@ -30007,7 +30007,7 @@
         "anyOf": [
           {
             "type": "string",
-            "description": "Decrypted credential returned only to authenticated agent principals for runtime use. Human and service-account callers receive null; presence and hint fields report configuration status."
+            "description": "Always null: a stored credential is never returned. The presence and hint fields report whether one is configured."
           },
           {
             "type": "null"
@@ -30057,7 +30057,7 @@
         "anyOf": [
           {
             "type": "string",
-            "description": "Decrypted credential returned only to authenticated agent principals for runtime use. Human and service-account callers receive null; presence and hint fields report configuration status."
+            "description": "Always null: a stored credential is never returned. The presence and hint fields report whether one is configured."
           },
           {
             "type": "null"
@@ -30082,7 +30082,7 @@
         "anyOf": [
           {
             "type": "string",
-            "description": "Decrypted credential returned only to authenticated agent principals for runtime use. Human and service-account callers receive null; presence and hint fields report configuration status."
+            "description": "Always null: a stored credential is never returned. The presence and hint fields report whether one is configured."
           },
           {
             "type": "null"
@@ -30133,7 +30133,7 @@
         "anyOf": [
           {
             "type": "string",
-            "description": "Decrypted credential returned only to authenticated agent principals for runtime use. Human and service-account callers receive null; presence and hint fields report configuration status."
+            "description": "Always null: a stored credential is never returned. The presence and hint fields report whether one is configured."
           },
           {
             "type": "null"
@@ -30167,7 +30167,7 @@
         "anyOf": [
           {
             "type": "string",
-            "description": "Decrypted credential returned only to authenticated agent principals for runtime use. Human and service-account callers receive null; presence and hint fields report configuration status."
+            "description": "Always null: a stored credential is never returned. The presence and hint fields report whether one is configured."
           },
           {
             "type": "null"
@@ -30201,7 +30201,7 @@
         "anyOf": [
           {
             "type": "string",
-            "description": "Decrypted credential returned only to authenticated agent principals for runtime use. Human and service-account callers receive null; presence and hint fields report configuration status."
+            "description": "Always null: a stored credential is never returned. The presence and hint fields report whether one is configured."
           },
           {
             "type": "null"
@@ -30269,7 +30269,7 @@
         "anyOf": [
           {
             "type": "string",
-            "description": "Decrypted credential returned only to authenticated agent principals for runtime use. Human and service-account callers receive null; presence and hint fields report configuration status."
+            "description": "Always null: a stored credential is never returned. The presence and hint fields report whether one is configured."
           },
           {
             "type": "null"

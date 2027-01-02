@@ -1166,6 +1166,7 @@
     "pdf.startTime": "開始",
     "pdf.timeInvalid": "1:02.5 のように時間を入力してください",
     "pdf.useCurrentTime": "現在の時間を使用",
+    "pdf.agent": "エージェント",
     "pdf.annotationAdded": "注釈を追加しました",
     "pdf.annotationChanged": "注釈を変更しました",
     "pdf.annotationCount_one": "注釈 {{count}} 件",

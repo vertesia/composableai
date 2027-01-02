@@ -1242,6 +1242,7 @@
     "pdf.startTime": "البداية",
     "pdf.timeInvalid": "اكتب وقتًا مثل 1:02.5",
     "pdf.useCurrentTime": "استخدم الوقت الحالي",
+    "pdf.agent": "الوكيل",
     "pdf.annotationAdded": "تمت إضافة التعليق",
     "pdf.annotationChanged": "تم تغيير التعليق",
     "pdf.annotationCount_few": "{{count}} تعليقات",

@@ -1166,6 +1166,7 @@
     "pdf.startTime": "Anfang",
     "pdf.timeInvalid": "Geben Sie eine Zeit wie 1:02.5 ein",
     "pdf.useCurrentTime": "Aktuelle Zeit verwenden",
+    "pdf.agent": "Agent",
     "pdf.annotationAdded": "Anmerkung hinzugefügt",
     "pdf.annotationChanged": "Anmerkung geändert",
     "pdf.annotationCount_one": "{{count}} Anmerkung",

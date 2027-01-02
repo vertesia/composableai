@@ -41,8 +41,8 @@ export interface PdfPageSliderProps {
     pdfUrl: string;
     /** Whether the PDF URL is still loading */
     pdfUrlLoading?: boolean;
-    /** Total number of pages in the PDF (initial estimate, will be updated when PDF loads) */
-    pageCount: number;
+    /** Total number of pages in the PDF, when it is known before the PDF is read */
+    pageCount?: number;
     /** Currently selected page number (1-indexed) */
     currentPage: number;
     /** Callback when page selection changes */
@@ -117,7 +117,7 @@ export function PdfPageSlider({
     const { t } = useUITranslation();
     const ref = useRef<HTMLDivElement>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
-    /** `pageCount` can be a guess until the PDF is read. */
+    /** `pageCount` can be missing or out of date until the PDF is read. */
     const [read, setRead] = useState<{ pdfUrl: string; pageCount: number }>();
     const handlePageCount = useCallback(
         (count: number) => {
@@ -342,7 +342,7 @@ export function PdfPageSlider({
             topRef.current = container.scrollTop;
             // The page whose top is the nearest, from the layout: virtualization uses spacers, so the DOM lacks pages
             const nearest = Math.round(layoutRef.current.pageAt(container.scrollTop));
-            selectedPageRef.current = Math.max(1, Math.min(nearest, latestRef.current.pageCount));
+            selectedPageRef.current = Math.max(1, Math.min(nearest, latestRef.current.pageCount ?? nearest));
 
             // Debounce page updates
             clearTimeout(reportTimerRef.current);
@@ -363,7 +363,7 @@ export function PdfPageSlider({
         }
     };
     const goNext = () => {
-        if (currentPage < pageCount) {
+        if (pageCount !== undefined && currentPage < pageCount) {
             onChange(currentPage + 1);
         }
     };
@@ -555,7 +555,7 @@ export function PdfPageSlider({
                             <PdfThumbnailList
                                 pdfUrl={pdfUrl}
                                 urlLoading={pdfUrlLoading}
-                                pageCount={pageCount}
+                                pageCount={pageCount ?? 0}
                                 currentPage={currentPage}
                                 thumbnailWidth={thumbnailWidth}
                                 onPageSelect={onChange}
@@ -581,7 +581,8 @@ export function PdfPageSlider({
 
 interface PageNavigatorProps {
     currentPage: number;
-    totalPages: number;
+    /** Absent until it is known. */
+    totalPages?: number;
     onChange: (page: number) => void;
 }
 function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps) {
@@ -598,7 +599,7 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
 
     const handleSubmit = () => {
         const page = parseInt(inputValue, 10);
-        if (!Number.isNaN(page) && page >= 1 && page <= totalPages) {
+        if (!Number.isNaN(page) && page >= 1 && totalPages !== undefined && page <= totalPages) {
             onChange(page);
         } else {
             // Reset to current page if invalid
@@ -633,7 +634,7 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
                 onBlur={handleBlur}
                 className="w-8 h-5 text-center text-xs px-1 py-0 bg-background border border-input rounded focus:outline-none focus:border-info focus:ring-1 focus:ring-inset focus:ring-info"
             />
-            <span>/ {totalPages}</span>
+            {totalPages !== undefined && <span>/ {totalPages}</span>}
         </div>
     );
 }

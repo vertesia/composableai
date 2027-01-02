@@ -1166,6 +1166,7 @@
     "pdf.startTime": "开始",
     "pdf.timeInvalid": "请输入时间，例如 1:02.5",
     "pdf.useCurrentTime": "使用当前时间",
+    "pdf.agent": "智能体",
     "pdf.annotationAdded": "已添加批注",
     "pdf.annotationChanged": "已更改批注",
     "pdf.annotationCount_one": "{{count}} 条批注",
