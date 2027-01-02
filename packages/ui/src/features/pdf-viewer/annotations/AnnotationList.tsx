@@ -1,7 +1,7 @@
 import { Button, cn, DeleteModal, errorMessage, useToast } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { Check, Download, LocateFixed, Pencil, RotateCcw, Trash2, Upload } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useAcknowledgeOnRender } from '../../notifications/NotificationAcknowledgement.js';
 import { UserInfo } from '../../user/index.js';
 import { AnnotationForm } from './AnnotationForm.js';
@@ -11,6 +11,7 @@ import { FilterBar } from './FilterBar.js';
 import { isFiltering, matcherOf } from './filter.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
+import { PlayerContext } from './time.js';
 import type { PdfAnnotation, PdfAnnotationReply, PdfAnnotations } from './types.js';
 import { type AnnotationEditor, DEFAULT_COLORS, needsText, showsText } from './useAnnotationEditor.js';
 
@@ -352,6 +353,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     const name = useAnnotationName()(annotation);
     const color = annotation.color ?? (shape.type === 'other' ? undefined : DEFAULT_COLORS[shape.type]);
     const label = (action: string) => `${action}: ${name}`;
+    const player = useContext(PlayerContext);
     const canShow = !isOnEarlierFile && shape.type !== 'other';
     const goTo = () => {
         editor.reveal(annotation);
@@ -439,33 +441,36 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                 </blockquote>
             )}
             {isEdited ? (
-                <AnnotationForm
-                    shape={shape}
-                    label={showsText(shape) ? t('pdf.annotationText') : t('pdf.addComment')}
-                    text={text ?? ''}
-                    mentions={mentions}
-                    isRequired={needsText(shape)}
-                    time={annotation.time}
-                    color={color}
-                    maxLength={editor.annotations?.maxTextLength}
-                    onFindPeople={editor.annotations?.onFindPeople}
-                    onUnsavedChange={editor.setIsUnsaved}
-                    onSave={async (changes) => {
-                        const isSaved = await editor.change(annotation, changes);
-                        if (isSaved) editor.endEdit(id);
-                    }}
-                    onCancel={() => editor.endEdit(id)}
-                    placeLabel={label(t('pdf.changePlace'))}
-                    placeRef={moveRef}
-                    onChangePlace={
-                        canShow && shape.type !== 'moment'
-                            ? () => {
-                                  onShowPage(page);
-                                  editor.start(toolOf(shape), annotation);
-                              }
-                            : undefined
-                    }
-                />
+                // The player has another file than the one that the times of an earlier comment are of.
+                <PlayerContext.Provider value={isOnEarlierFile ? undefined : player}>
+                    <AnnotationForm
+                        shape={shape}
+                        label={showsText(shape) ? t('pdf.annotationText') : t('pdf.addComment')}
+                        text={text ?? ''}
+                        mentions={mentions}
+                        isRequired={needsText(shape)}
+                        time={annotation.time}
+                        color={color}
+                        maxLength={editor.annotations?.maxTextLength}
+                        onFindPeople={editor.annotations?.onFindPeople}
+                        onUnsavedChange={editor.setIsUnsaved}
+                        onSave={async (changes) => {
+                            const isSaved = await editor.change(annotation, changes);
+                            if (isSaved) editor.endEdit(id);
+                        }}
+                        onCancel={() => editor.endEdit(id)}
+                        placeLabel={label(t('pdf.changePlace'))}
+                        placeRef={moveRef}
+                        onChangePlace={
+                            canShow && shape.type !== 'moment'
+                                ? () => {
+                                      onShowPage(page);
+                                      editor.start(toolOf(shape), annotation);
+                                  }
+                                : undefined
+                        }
+                    />
+                </PlayerContext.Provider>
             ) : (
                 text && <CommentText text={text} mentions={mentions} />
             )}

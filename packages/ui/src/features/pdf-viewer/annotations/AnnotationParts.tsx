@@ -86,8 +86,10 @@ export function useAnnotationName() {
         };
         const type = shape.type === 'other' || shape.type === 'moment' ? shape.type : toolOf(shape);
         if (time) {
-            const times = [time.start, ...(time.end === undefined ? [] : [time.end])];
-            return `${names[type]} · ${times.map(formatShortTime).join('\u00a0–\u2060\u00a0')}`;
+            const start = formatShortTime(time.start);
+            if (time.end === undefined) return `${names[type]} · ${start}`;
+            // In the order of the player, also in a language that is written from right to left.
+            return `${names[type]} · \u2066${start}\u00a0–\u2060\u00a0${formatShortTime(time.end)}\u2069`;
         }
         return isPicture ? names[type] : `${names[type]} · ${t('pdf.pageNumber', { pageNumber: page })}`;
     };

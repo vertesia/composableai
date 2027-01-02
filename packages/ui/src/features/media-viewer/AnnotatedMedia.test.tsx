@@ -69,7 +69,11 @@ async function setup(given: Partial<PdfAnnotations> = {}) {
     const { container, rerender } = renderWithProviders(draw());
     await vi.waitFor(() => expect(container.querySelector('video')).not.toBeNull());
     const video = container.querySelector('video') as HTMLVideoElement;
-    Object.defineProperty(video, 'duration', { value: 12 });
+    const setDuration = (value: number) => {
+        Object.defineProperty(video, 'duration', { value, configurable: true });
+        fireEvent.durationChange(video);
+    };
+    setDuration(12);
     rerender(draw(annotations));
     // It goes on when the annotations come.
     expect(container.querySelector('video')).toBe(video);
@@ -79,7 +83,7 @@ async function setup(given: Partial<PdfAnnotations> = {}) {
     };
     act(() => seek(0));
     const show = (object: ContentObject) => rerender(draw(annotations, object));
-    return { user: userEvent.setup(), annotations, video, seek, show };
+    return { user: userEvent.setup(), annotations, video, seek, show, setDuration };
 }
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
@@ -143,13 +147,13 @@ it('goes to a comment from the line of time, and changes only what the user chan
             .map((marker) => [marker.getAttribute('aria-label'), Number.parseFloat(marker.style.left).toFixed(1)]),
     ).toEqual([
         ['Comment · 0:02.5: Who is this?', '20.8'],
-        ['Comment · 0:06.1\u00a0–\u2060\u00a00:09: Too fast', '51.0'],
+        ['Comment · \u20660:06.1\u00a0–\u2060\u00a00:09\u2069: Too fast', '51.0'],
     ]);
     await user.click(within(line).getAllByRole('button')[1]);
     expect(video.pause).toHaveBeenCalled();
     expect(video.currentTime).toBeCloseTo(6.123, 3);
 
-    await user.click(button(/^Edit the annotation: Comment · 0:06.1/));
+    await user.click(button(/^Edit the annotation: Comment · .0:06.1/));
     await user.clear(field('End'));
     await user.click(button('Save'));
     expect(annotations.onChange).toHaveBeenCalledExactlyOnceWith(
@@ -221,6 +225,35 @@ it('draws on the picture that is shown, and shows it only while the player is st
         act(() => stopped(isStopped));
         expect(drawn()).toBe(isSeen);
     }
+});
+
+it('checks a start once it is known how long the recording is, and takes the one at its end', async () => {
+    const { user, seek, setDuration } = await setup();
+    act(() => setDuration(Number.NaN));
+    await user.click(button('Comment at 0:00'));
+    await user.keyboard('Here');
+    await write(user, 'Start', '0:30');
+    expect(button('Save')).toHaveProperty('disabled', false);
+    act(() => setDuration(10.1236));
+    expect(screen.getByText('The recording lasts only 0:10.124')).toBeTruthy();
+    expect(button('Save')).toHaveProperty('disabled', true);
+    act(() => seek(10.1236));
+    await user.click(button('Use the current time: Start'));
+    expect(field('Start').value).toBe('0:10.124');
+    expect(button('Save')).toHaveProperty('disabled', false);
+});
+
+it('does not hold the times of a comment on an earlier file against the one that is played', async () => {
+    const { user, annotations } = await setup();
+    await user.click(button('3 annotations'));
+    await user.click(button(/^Edit the annotation: Comment · 0:01/));
+    expect(screen.queryByRole('button', { name: 'Use the current time: Start' })).toBeNull();
+    await write(user, 'Start', '0:39');
+    await user.click(button('Save'));
+    expect(annotations.onChange).toHaveBeenCalledExactlyOnceWith(
+        items[2],
+        expect.objectContaining({ time: { start: 39 } }),
+    );
 });
 
 it('offers no comment to who cannot add one', async () => {
