@@ -93,7 +93,7 @@ export function SimplePdfViewer({
             label={t('pdf.viewer')}
             pdfUrl={pdfUrl}
             pdfUrlLoading={pdfUrlLoading}
-            pageCount={pageCount || 100}
+            pageCount={pageCount || undefined}
             currentPage={currentPage}
             onChange={setCurrentPage}
             onPageCountChange={handlePageCountChange}

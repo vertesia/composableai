@@ -852,7 +852,7 @@ export function PdfThumbnailList({
     const bottomSpacerHeight = layout.height - layout.topOf(visibleRange.end + 1);
 
     return (
-        <div ref={containerRef} data-reading-pages={(sizes?.length ?? 0) < pageCount || undefined}>
+        <div ref={containerRef} data-reading-pages={!sizes || sizes.length < pageCount || undefined}>
             <Suspense fallback={<LoadingSpinner className="py-4" size="md" />}>
                 <PdfTextLayerStyles />
                 <Document

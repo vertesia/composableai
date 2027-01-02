@@ -89,6 +89,27 @@ describe('PdfPageSlider', () => {
         expect(props.onChange).not.toHaveBeenCalled();
     });
 
+    it('shows the page without a total until the number of pages is known', () => {
+        const props = { pdfUrl: 'blob:contract', currentPage: 1, onChange: vi.fn() };
+        const view = renderWithProviders(<PdfPageSlider {...props} compact />);
+        const page = screen.getByRole<HTMLInputElement>('textbox', { name: 'Page' });
+        const goTo = (value: string) => {
+            fireEvent.change(page, { target: { value } });
+            fireEvent.keyDown(page, { key: 'Enter' });
+        };
+        expect(page.value).toBe('1');
+        expect(screen.queryByText(/^\//)).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+        goTo('3');
+        expect(props.onChange).not.toHaveBeenCalled();
+        expect(page.value).toBe('1');
+
+        view.rerender(<PdfPageSlider {...props} pageCount={4} compact />);
+        screen.getByText('/ 4');
+        goTo('3');
+        expect(props.onChange).toHaveBeenCalledExactlyOnceWith(3);
+    });
+
     it('keeps the current page in view when the pages are turned', async () => {
         const props = { pdfUrl: 'blob:contract', pageCount: 40, currentPage: 20, onChange: vi.fn() };
         renderWithProviders(<PdfPageSlider {...props} compact />);
