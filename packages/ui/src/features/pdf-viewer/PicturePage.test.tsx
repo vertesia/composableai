@@ -16,7 +16,12 @@ const COPY = 'https://example.com/copy.jpg';
 const ORIGINAL = 'https://example.com/original.png';
 
 describe('a picture in the viewer', () => {
+    /** Of the original: half as high as wide, as its copy in the tests. */
+    let originalSize = { width: 4000, height: 2000 };
     beforeEach(() => {
+        originalSize = { width: 4000, height: 2000 };
+        vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockImplementation(() => originalSize.width);
+        vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockImplementation(() => originalSize.height);
         vi.stubGlobal('ResizeObserver', ResizeObserverStub);
         // The view is 400 by 600 once the space around the picture is taken off.
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(436);
@@ -114,7 +119,8 @@ describe('a picture in the viewer', () => {
         for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
         const [width] = box();
         expect(width).toBeGreaterThan(600);
-        expect(left).toBeCloseTo((width - 436) / 2);
+        // With the space on both sides of the picture.
+        expect(left).toBeCloseTo((width + 24 - 436) / 2);
     });
 
     it('loads the original only for a zoom that shows more of it, and once', async () => {
@@ -128,6 +134,39 @@ describe('a picture in the viewer', () => {
         await waitFor(() => expect(image().getAttribute('src')).toBe(ORIGINAL));
         fireEvent.click(zoomIn);
         expect(getOriginal).toHaveBeenCalledOnce();
+    });
+
+    it('loads the original once when the zoom goes down and up again meanwhile', async () => {
+        let resolve = (_url: string) => {};
+        const getOriginal = vi.fn(() => new Promise<string>((done) => (resolve = done)));
+        const { image, load } = await setup([500, 250], undefined, getOriginal);
+        load();
+        await screen.findByRole('group');
+        for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Fit to the view' }));
+        for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+        expect(getOriginal).toHaveBeenCalledOnce();
+        await act(async () => resolve(ORIGINAL));
+        await waitFor(() => expect(image().getAttribute('src')).toBe(ORIGINAL));
+    });
+
+    it('keeps a copy that lies on its side, as what is drawn on it would not fit the original', async () => {
+        originalSize = { width: 2000, height: 4000 };
+        const getOriginal = vi.fn(async () => ORIGINAL);
+        const { image, load } = await setup([500, 250], undefined, getOriginal);
+        load();
+        await screen.findByRole('group');
+        for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+        await act(async () => {});
+        expect(getOriginal).toHaveBeenCalledOnce();
+        expect(image().getAttribute('src')).toBe(COPY);
+    });
+
+    it('shows one that is very wide, and can be reached with the keyboard', async () => {
+        const { load, box } = await setup([2000, 1]);
+        load();
+        await waitFor(() => expect(box()).toEqual([400, 1]));
+        expect(screen.getByRole('group', { name: 'Roof' }).tabIndex).toBe(0);
     });
 
     it('keeps the copy when the original cannot be shown', async () => {

@@ -107,9 +107,9 @@ describe('image preview lifecycle', () => {
         await expect(picture?.getOriginal?.()).resolves.toBe('https://example.com/image.png');
     });
 
-    it('has no original for an image that the browser cannot show', async () => {
+    it.each(['image/tiff', 'image/gif'])('has no original for what cannot be shown or moves: %s', async (type) => {
         rendition.mockResolvedValue({ status: 'found', renditions: ['https://example.com/preview.jpg'] });
-        const object = { id: 'image', content: { source: 'gs://bucket/image.tiff', type: 'image/tiff' } };
+        const object = { id: 'image', content: { source: 'gs://bucket/image', type } };
         render(<ImagePanel object={object as ContentObject} annotations={{} as PdfAnnotations} />);
         await screen.findByTestId('viewer');
         expect((viewer.props as PdfPageSliderProps).picture?.getOriginal).toBeUndefined();

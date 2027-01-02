@@ -22,7 +22,7 @@ export function useImageUrl({ url, source, object }: ImageSource) {
     const directUrl = url && !client.files.isAuthenticatedDownloadUrl?.(url) ? url : undefined;
     const [imageUrl, setImageUrl] = useState<string | undefined>(directUrl);
     const [isLoading, setIsLoading] = useState<boolean>(!directUrl && (!!url || !!source || !!object));
-    /** Whether it is the reduced copy of an original that the browser can show too. */
+    /** Whether it is the reduced copy of an original that the browser can show too, and that does not move as a GIF can. */
     const [isReduced, setIsReduced] = useState(false);
     // The text of an SVG object, shown live, unless it turned out not to be showable that way.
     const [svg, setSvg] = useState<string>();
@@ -87,7 +87,7 @@ export function useImageUrl({ url, source, object }: ImageSource) {
                         const resolved = await browserFileUrl({ url: rendition.renditions[0] });
                         if (!active) return;
                         setImageUrl(resolved);
-                        setIsReduced(!!isOriginalWebSupported && !!object.content?.source);
+                        setIsReduced(!!isOriginalWebSupported && mime !== 'image/gif' && !!object.content?.source);
                         return;
                     }
                 } catch {

@@ -1,5 +1,5 @@
 import { Center, Spinner } from '@vertesia/ui/core';
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { pictureGeometry } from './annotations/picture.js';
 import type { PdfThumbnailListProps } from './PdfPageRenderer.js';
 import { createPageLayout, type PdfViewRotation, turnedAspectRatio } from './pageLayout.js';
@@ -11,6 +11,9 @@ export interface PagePicture {
     /** Resolves a larger copy of it, when what is shown is a reduced one and the browser can show the other. */
     getOriginal?: () => Promise<string>;
 }
+
+// How much the proportions of a copy may differ from those of its original: its sides are rounded to pixels (chosen)
+const MAX_RATIO_DIFFERENCE = 0.02;
 
 interface PicturePageProps
     extends Required<Pick<PdfThumbnailListProps, 'calculateItemHeight' | 'onLayoutChange' | 'onPageCountChange'>> {
@@ -26,7 +29,7 @@ interface PicturePageProps
     renderPage: PdfThumbnailListProps['renderThumbnail'];
 }
 
-/** A picture as the only page of a viewer, as `PdfThumbnailList` draws the pages of a PDF. */
+/** A picture as the only page of a viewer, as `PdfThumbnailList` draws the pages of a PDF. Its key is its address. */
 export function PicturePage({
     url,
     picture: { alt, getOriginal },
@@ -42,12 +45,14 @@ export function PicturePage({
 }: PicturePageProps): ReactNode {
     /** Its size as the browser shows it: turned as the camera that took it says. */
     const [size, setSize] = useState<{ width: number; height: number }>();
-    const [original, setOriginal] = useState<{ of: string; url: string }>();
+    const [original, setOriginal] = useState<string>();
+    /** Kept while the zoom goes down and up again: each download of it can be large. */
+    const loadingRef = useRef<Promise<HTMLImageElement>>(undefined);
     const aspectRatio = size && size.width / size.height;
     const geometry = useMemo(() => size && pictureGeometry(size), [size]);
     const height =
         aspectRatio && width
-            ? Math.round(width / turnedAspectRatio({ aspectRatio, rotation: 0 }, rotation))
+            ? Math.max(1, Math.round(width / turnedAspectRatio({ aspectRatio, rotation: 0 }, rotation)))
             : undefined;
 
     useLayoutEffect(() => {
@@ -58,30 +63,43 @@ export function PicturePage({
     const drawnWidth = rotation % 180 === 0 ? width : height;
     const isTooSmall =
         isZoomed && size !== undefined && (drawnWidth ?? 0) * (window.devicePixelRatio || 1) > size.width;
-    const wantsOriginal = isTooSmall && getOriginal !== undefined && original?.of !== url;
+    const wantsOriginal = isTooSmall && getOriginal !== undefined && original === undefined;
     useEffect(() => {
-        if (!wantsOriginal || !getOriginal) return;
+        if (!wantsOriginal || !getOriginal || !aspectRatio) return;
         let isActive = true;
         const load = async () => {
             const loaded = new Image();
             loaded.src = await getOriginal();
             // Drawn only once it is there: the copy stays until then.
             await loaded.decode();
-            if (isActive) setOriginal({ of: url, url: loaded.src });
+            return loaded;
         };
-        load().catch((error: unknown) => console.warn('The original of this picture cannot be shown', error));
+        loadingRef.current ??= load();
+        loadingRef.current.then(
+            (loaded) => {
+                if (!isActive) return;
+                // A copy made by an earlier version can lie on its side: what is drawn on it would not fit the original.
+                const ratio = loaded.naturalWidth / loaded.naturalHeight / aspectRatio;
+                if (Math.abs(ratio - 1) <= MAX_RATIO_DIFFERENCE) setOriginal(loaded.src);
+            },
+            (error: unknown) => {
+                loadingRef.current = undefined;
+                console.warn('The original of this picture cannot be shown', error);
+            },
+        );
         return () => {
             isActive = false;
         };
-    }, [wantsOriginal, getOriginal, url]);
+    }, [wantsOriginal, getOriginal, aspectRatio]);
 
     const image = (
         <img
-            src={original?.of === url ? original.url : url}
+            src={original ?? url}
             alt={alt}
             // What the pointer drags is an annotation.
             draggable={false}
-            className="absolute inset-0 size-full max-w-none select-none"
+            // White as paper: a transparent one can have black lines.
+            className="absolute inset-0 size-full max-w-none select-none bg-white"
             style={turnedBox(rotation, width ?? 0, height ?? 0)}
             onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
                 // The original has the same proportions, and is the same picture for what is drawn on it.

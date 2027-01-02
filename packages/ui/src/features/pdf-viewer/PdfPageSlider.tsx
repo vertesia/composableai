@@ -275,8 +275,11 @@ export function PdfPageSlider({
                     thumbnailWidth,
                     compact ? 12 : 16,
                 );
-                leftRef.current = container.scrollLeft = Math.max(0, left);
+                container.scrollLeft = Math.max(0, left);
                 scrollToTop(keepMiddle(topRef.current, clientHeight, before.pageHeight(1), layout.pageHeight(1)));
+                // Where it could go: the next zoom keeps the middle of what is really in view.
+                leftRef.current = container.scrollLeft;
+                topRef.current = container.scrollTop;
                 return;
             }
             if (!before || view.zoom !== zoom || view.rotation !== rotation || view.compact !== compact) {
@@ -417,7 +420,8 @@ export function PdfPageSlider({
         <div
             key={pageNumber}
             role="group"
-            tabIndex={-1}
+            // A picture has no button to reach it: from it, the arrow keys move a zoomed one.
+            tabIndex={isPicture ? 0 : -1}
             aria-label={picture ? picture.alt : t('pdf.pageNumber', { pageNumber })}
             className={clsx(
                 'rounded-md w-full outline-none',
@@ -592,6 +596,8 @@ export function PdfPageSlider({
                             )}
                             <div
                                 ref={scrollContainerRef}
+                                // Where the left of a picture is must not depend on the language of the page.
+                                dir={isPicture ? 'ltr' : undefined}
                                 className={clsx(
                                     'col-start-2 row-start-1 flex flex-col items-center-safe overflow-y-auto bg-muted px-2 [overflow-anchor:none]',
                                     // The width of the pages must not depend on whether they need a scrollbar.
@@ -602,6 +608,7 @@ export function PdfPageSlider({
                             >
                                 {picture ? (
                                     <PicturePage
+                                        key={pdfUrl}
                                         url={pdfUrl}
                                         picture={picture}
                                         width={thumbnailWidth}
