@@ -194,7 +194,7 @@ export function VideoPanel({
             annotations={annotations}
             headerContainer={headerContainer}
             playerRef={playerRef}
-            isTall
+            isVideo
             className={className}
         >
             {player}

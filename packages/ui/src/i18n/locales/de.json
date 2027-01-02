@@ -1255,6 +1255,7 @@
     "pdf.replyCount_other": "{{count}} Antworten",
     "pdf.replyDeleted": "Antwort gelöscht",
     "pdf.replyNotSaved": "Die Antwort wurde nicht gespeichert",
+    "pdf.videoViewer": "Videoanzeige",
     "pdf.writeReply": "Antwort schreiben",
     "pdf.resolve": "Als erledigt markieren",
     "pdf.resolved": "Erledigt",

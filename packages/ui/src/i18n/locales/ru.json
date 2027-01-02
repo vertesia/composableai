@@ -1299,6 +1299,7 @@
     "pdf.replyCount_other": "{{count}} ответа",
     "pdf.replyDeleted": "Ответ удалён",
     "pdf.replyNotSaved": "Ответ не сохранён",
+    "pdf.videoViewer": "Просмотр видео",
     "pdf.writeReply": "Написать ответ",
     "pdf.resolve": "Решить",
     "pdf.resolved": "Решено",

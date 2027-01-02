@@ -1255,6 +1255,7 @@
     "pdf.replyCount_other": "{{count}} 条回复",
     "pdf.replyDeleted": "已删除回复",
     "pdf.replyNotSaved": "回复未保存",
+    "pdf.videoViewer": "视频查看器",
     "pdf.writeReply": "撰写回复",
     "pdf.resolve": "解决",
     "pdf.resolved": "已解决",

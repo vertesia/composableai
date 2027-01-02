@@ -139,6 +139,16 @@ function selectedRange(): Range | undefined {
     return selection?.rangeCount && !selection.isCollapsed ? selection.getRangeAt(0) : undefined;
 }
 
+/** For a video: what is drawn belongs to one of its pictures. */
+export interface PicturesInTime {
+    /** Whether the picture of this time is the one on the screen. */
+    isShown: (time: PdfAnnotationTime | undefined) => boolean;
+    /** Called when a tool starts, for a new drawing or to give `annotation` another place. */
+    onStart: (annotation?: PdfAnnotation) => void;
+    /** Of what is drawn with the tool. */
+    getTime: () => PdfAnnotationTime | undefined;
+}
+
 /** What the user is doing with the annotations of a PDF, for its tools, its pages and its list. */
 export function useAnnotationEditor(
     annotations: PdfAnnotations | undefined,
@@ -148,6 +158,7 @@ export function useAnnotationEditor(
     scrollRef: RefObject<HTMLElement | null>,
     /** The part of the viewer that is drawn elsewhere on the page. */
     headerContainer?: HTMLElement | null,
+    inTime?: PicturesInTime,
 ) {
     const { t } = useUITranslation();
     const toast = useToast();
@@ -276,9 +287,19 @@ export function useAnnotationEditor(
         const isMatch = matcherOf(filter);
         return listed.filter((item) => item.redaction || used.includes(item.id) || isMatch(item));
     }, [listed, filter, keptIds, editedId, writtenId, movingId]);
+    const isInTime = inTime?.isShown;
+    /** Whether what the drawing is on is on the screen: always, except on a video. */
+    const isOnScreen = useCallback(
+        ({ time }: Pick<PdfAnnotationDrawing, 'time'>) => !isInTime || isInTime(time),
+        [isInTime],
+    );
     const drawn = useMemo(
-        () => shown.filter(isDrawn).map((item) => (item.id === moved?.id ? { ...item, ...moved } : item)),
-        [shown, moved],
+        () =>
+            shown
+                .filter(isDrawn)
+                .filter(isOnScreen)
+                .map((item) => (item.id === moved?.id ? { ...item, ...moved } : item)),
+        [shown, moved, isOnScreen],
     );
 
     // The annotation may be gone, deleted here or by someone else.
@@ -359,6 +380,7 @@ export function useAnnotationEditor(
     const start = (next: PdfAnnotationTool, annotation?: PdfAnnotation) => {
         finish();
         if (isTextTool(next) && !annotation) closeForm();
+        inTime?.onStart(annotation);
         // The current page can be the next one, still below the view.
         toFocus.current = annotation?.page ?? mostVisible(pages.current, scrollRef.current);
         setTool(next);
@@ -411,12 +433,12 @@ export function useAnnotationEditor(
         reason: (newReasonFields.current > 0 && newReason.trim()) || undefined,
     });
 
-    const placeShape = (page: number, shape: PdfAnnotationShape, quote?: string) =>
-        place(
-            isRedactionTool(shape.type)
-                ? newRedaction(page, shape)
-                : { page, shape, color: DEFAULT_COLORS[shape.type], ...(quote ? { quote } : {}) },
-        );
+    const placeShape = (page: number, shape: PdfAnnotationShape, quote?: string) => {
+        if (isRedactionTool(shape.type)) return place(newRedaction(page, shape));
+        const time = inTime?.getTime();
+        const color = DEFAULT_COLORS[shape.type];
+        place({ page, shape, color, ...(quote ? { quote } : {}), ...(time ? { time } : {}) });
+    };
 
     /** Saves what is drawn so far, if it is something. */
     const placeSketch = () => {
@@ -703,7 +725,9 @@ export function useAnnotationEditor(
         /** For a field of {@link newReason} that appears. Returns what to call when it goes. */
         showNewReason,
         writtenReply,
+        /** Those that are on the screen or, on the pages of a document, those that can be drawn. */
         drawn,
+        isOnScreen,
         tool,
         drawBetween,
         moving,
@@ -830,6 +854,7 @@ export function useAnnotationEditor(
         placeShape,
         /** Starts a comment on a moment or a part of a video or a sound. */
         startComment(time: PdfAnnotationTime) {
+            finish();
             closeForm();
             startDraft({ page: 1, shape: { type: 'moment' }, time, color: DEFAULT_COLORS.moment });
         },

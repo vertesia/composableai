@@ -966,6 +966,7 @@
     "pdf.replyCount_other": "{{count}} replies",
     "pdf.replyDeleted": "Reply deleted",
     "pdf.replyNotSaved": "The reply was not saved",
+    "pdf.videoViewer": "Video viewer",
     "pdf.writeReply": "Write a reply",
     "pdf.resolve": "Resolve",
     "pdf.resolved": "Resolved",
