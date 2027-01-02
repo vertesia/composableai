@@ -10,9 +10,14 @@ const session = vi.hoisted(() => {
     const notFound = async () => {
         throw new Error('Not found');
     };
-    const objects = { getContentSource: notFound, getDownloadUrl: notFound, getObjectText: notFound };
+    const objects = {
+        getContentSource: notFound,
+        getDownloadUrl: notFound,
+        getObjectText: notFound,
+        getRendition: async () => ({ status: 'found', renditions: ['https://files.test/letter.pdf'] }),
+    };
     const store = { objects };
-    return { project: undefined, user: { id: 'u1' }, store, client: { store, files: {} } };
+    return { project: undefined, user: { id: 'u1' }, store, client: { store, objects, files: {} } };
 });
 vi.mock('@vertesia/ui/session', () => ({ useUserSession: () => session }));
 
@@ -145,6 +150,35 @@ it('shows the PDF of an Office document that the annotations are on, and no anno
 
     rerender(overview(annotations({ madePdf: { source: 'gs://bucket/new.pdf', etag: 'p1' } })));
     expect(shown).toMatchObject({ source: 'gs://bucket/new.pdf', items: [], canAdd: true });
+});
+
+it('tells the host that the PDF of an Office document was made, also when the document opens on it', async () => {
+    const object = {
+        id: 'd4',
+        name: 'Letter',
+        status: ContentObjectStatus.completed,
+        properties: {},
+        // One that was written by hand can be incomplete.
+        metadata: { type: 'document', renditions: [{ name: 'PDF' }] },
+        content: {
+            type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            source: 'gs://bucket/letter.docx',
+        },
+        text: 'Dear reader',
+    } as unknown as ContentObject;
+    const onPdfMade = vi.fn(async () => {});
+    renderWithProviders(
+        <ToastProvider>
+            <ContentOverview
+                object={object}
+                showProperties={false}
+                focusedLocation={{ type: 'page', number: 1 }}
+                onPdfMade={onPdfMade}
+            />
+        </ToastProvider>,
+    );
+    await screen.findByText('The document');
+    expect(onPdfMade).toHaveBeenCalled();
 });
 
 it('has no PDF of an Office document for a reader who may not have its file', async () => {

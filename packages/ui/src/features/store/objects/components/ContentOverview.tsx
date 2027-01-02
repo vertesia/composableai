@@ -695,7 +695,7 @@ function DataPanelContent({
     const madePdf = pdfAnnotations?.madePdf;
     // The annotations are on one PDF, and there can be others, of earlier files.
     const pdfRendition =
-        madePdf && madePdf.source !== firstPdfRendition?.content.source
+        madePdf && madePdf.source !== firstPdfRendition?.content?.source
             ? { name: PDF_RENDITION_NAME, content: madePdf }
             : firstPdfRendition;
     const hasPdfRendition = !!pdfRendition && !renderFile;
@@ -840,6 +840,8 @@ function DataPanelContent({
         triggerConversion: triggerOfficePdfConversion,
     } = useOfficePdfConversion(object.id, isShownAsOfficePdf, onPdfMade);
 
+    const latestOnPdfMade = useRef(onPdfMade);
+    latestOnPdfMade.current = onPdfMade;
     const officePdfConverters = useMemo<UniversalDocumentConverter[]>(
         () => [
             {
@@ -858,6 +860,8 @@ function DataPanelContent({
                     });
 
                     if (response.status === 'found' && response.renditions?.length) {
+                        // Its annotations are on that PDF.
+                        void latestOnPdfMade.current?.();
                         return {
                             url: response.renditions[0],
                             contentType: 'application/pdf',
