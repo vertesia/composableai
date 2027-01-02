@@ -498,7 +498,7 @@ export function SimplePdfPage({ pageNumber, width, className }: SimplePdfPagePro
     );
 }
 
-interface PdfThumbnailListProps {
+export interface PdfThumbnailListProps {
     pdfUrl: string;
     urlLoading?: boolean;
     pageCount: number;

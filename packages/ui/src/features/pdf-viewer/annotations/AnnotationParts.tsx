@@ -5,6 +5,7 @@ import { type ReactNode, useContext } from 'react';
 import { UserInfo } from '../../user/index.js';
 import { toolOf } from './geometry.js';
 import { textParts } from './mentions.js';
+import { PictureContext } from './picture.js';
 import type { PdfAnnotation, PdfAnnotationMention, PdfAnnotationPerson } from './types.js';
 
 /** Next to a name, in digits: the month in letters does not fit in every language. */
@@ -61,6 +62,7 @@ export function PersonLabel({ person }: { person: PdfAnnotationPerson }) {
 /** What an annotation is, in the language of the user. */
 export function useAnnotationName() {
     const { t } = useUITranslation();
+    const isPicture = useContext(PictureContext);
     return ({ shape, page }: Pick<PdfAnnotation, 'shape' | 'page'>) => {
         const names = {
             highlight: t('pdf.highlight'),
@@ -81,7 +83,7 @@ export function useAnnotationName() {
             other: t('pdf.otherAnnotation'),
         };
         const type = shape.type === 'other' ? shape.type : toolOf(shape);
-        return `${names[type]} · ${t('pdf.pageNumber', { pageNumber: page })}`;
+        return isPicture ? names[type] : `${names[type]} · ${t('pdf.pageNumber', { pageNumber: page })}`;
     };
 }
 
