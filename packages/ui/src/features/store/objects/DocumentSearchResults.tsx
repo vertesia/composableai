@@ -42,6 +42,7 @@ import { useOptionalDocumentSelection } from './DocumentSelectionProvider';
 import { DocumentTable } from './DocumentTable';
 import { defaultObjectsLayout } from './layout/defaultLayouts';
 import type { DocumentSort } from './layout/documentLayout';
+import { useShownObjects } from './ObjectCompanionContext';
 import { ObjectOriginContext } from './ObjectOriginContext';
 import { useObjectPreview } from './ObjectPreviewContext';
 import {
@@ -191,6 +192,7 @@ export function DocumentSearchResults({
     const showPreview = (object: ContentObjectItem) => (pagePreview ? pagePreview.show(object) : setOwnPreview(object));
     const { registry: typeRegistry } = useTypeRegistry();
     const { search, isLoading, error, objects, hasMore } = useWatchDocumentSearchResult();
+    const shownObjects = useShownObjects(objects);
     const [actualLayout, setActualLayout] = useState<ColumnLayout[]>(
         typeRegistry ? layout || getTableLayout(typeRegistry, search.query.type) : defaultObjectsLayout,
     );
@@ -379,7 +381,7 @@ export function DocumentSearchResults({
     };
 
     // While a preview is open, the arrow keys open the previous or next object of the list.
-    usePreviewArrowKeys(objects, selectedId, showPreview);
+    usePreviewArrowKeys(shownObjects, selectedId, showPreview);
 
     const onSortChange = (next: DocumentSort) => {
         setSort(next);
@@ -428,8 +430,8 @@ export function DocumentSearchResults({
     // Tells the page which objects surround the previewed one, for its "previous" and "next" buttons.
     const reportNeighbors = pagePreview?.setNeighbors;
     useEffect(() => {
-        reportNeighbors?.(previewNeighbors(objects, selectedId));
-    }, [reportNeighbors, selectedId, objects]);
+        reportNeighbors?.(previewNeighbors(shownObjects, selectedId));
+    }, [reportNeighbors, selectedId, shownObjects]);
 
     // A click on a row opens its preview; the full page opens from the preview's header.
     const onRowClick = (object: ContentObjectItem) => previewObject(object.id);

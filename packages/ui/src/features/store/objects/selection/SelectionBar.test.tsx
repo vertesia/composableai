@@ -35,6 +35,7 @@ vi.mock('./ObjectsActionHooks', () => ({
     }),
 }));
 
+import { ObjectCompanionContext } from '../ObjectCompanionContext';
 import { SelectionBar } from './SelectionBar';
 
 describe('SelectionBar', () => {
@@ -66,5 +67,16 @@ describe('SelectionBar', () => {
         expect(state.addAll).toHaveBeenCalledTimes(1);
         fireEvent.click(screen.getByRole('button', { name: /clear selection/i }));
         expect(state.removeAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('selects all but those that their companion stands for', () => {
+        state.selected = new Set(['a']);
+        render(
+            <ObjectCompanionContext.Provider value={{ isHidden: ({ id }) => id === 'b', renderBadge: () => null }}>
+                <SelectionBar />
+            </ObjectCompanionContext.Provider>,
+        );
+        fireEvent.click(screen.getByRole('button', { name: /select all/i }));
+        expect(state.addAll).toHaveBeenCalledExactlyOnceWith([{ id: 'a' }, { id: 'c' }]);
     });
 });

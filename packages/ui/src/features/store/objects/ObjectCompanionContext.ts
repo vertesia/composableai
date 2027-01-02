@@ -1,5 +1,5 @@
 import type { ContentObjectItem } from '@vertesia/common';
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useMemo } from 'react';
 
 /** How a list shows two objects that belong together, such as a document and a version of it for other readers. */
 export interface ObjectCompanions {
@@ -14,4 +14,13 @@ export const ObjectCompanionContext = createContext<ObjectCompanions | undefined
 
 export function useObjectCompanions(): ObjectCompanions | undefined {
     return useContext(ObjectCompanionContext);
+}
+
+/** The objects that a list shows: those which their companion does not stand for. */
+export function useShownObjects<T extends ContentObjectItem>(loaded: T[]): T[] {
+    const companions = useObjectCompanions();
+    return useMemo(
+        () => (companions ? loaded.filter((object) => !companions.isHidden(object)) : loaded),
+        [companions, loaded],
+    );
 }

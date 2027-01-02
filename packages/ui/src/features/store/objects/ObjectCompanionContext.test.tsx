@@ -39,9 +39,13 @@ it.each([false, true])(
         );
         const { rerender } = render(draw());
         expect(screen.queryByText('Name of b')).not.toBeNull();
+        // The boxes of a table start with the one for all.
+        fireEvent.click(screen.getAllByRole('checkbox')[isGridView ? 1 : 2]);
+        expect(screen.getByRole('status').textContent).toBe('b');
         rerender(draw(COMPANIONS));
         expect(screen.queryByText('Name of b')).toBeNull();
         expect(screen.queryByText('With b')).not.toBeNull();
+        expect(screen.getByRole('status').textContent).toBe('');
         fireEvent.click(screen.getAllByRole('checkbox')[0]);
         expect(screen.getByRole('status').textContent).toBe(isGridView ? 'a' : 'a,c');
     },

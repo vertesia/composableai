@@ -2,6 +2,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { ListSelectionAction, ListSelectionBar } from '@vertesia/ui/layout';
 import { ListChecks } from 'lucide-react';
 import { useDocumentSelection } from '../DocumentSelectionProvider';
+import { useShownObjects } from '../ObjectCompanionContext';
 import { isForeignObject, useObjectOrigins } from '../ObjectOriginContext';
 import { useWatchDocumentSearchResult } from '../search/DocumentSearchContext';
 import { ObjectsActionContextProvider } from './ObjectsActionContext';
@@ -42,8 +43,9 @@ function SelectionBarContent({
     const selection = useDocumentSelection();
     const context = useObjectsActionContext();
     const origins = useObjectOrigins();
+    const shown = useShownObjects(useWatchDocumentSearchResult().objects);
     // Objects of other projects cannot be selected: the actions work on this project's objects.
-    const objects = useWatchDocumentSearchResult().objects.filter((object) => !isForeignObject(object, origins));
+    const objects = shown.filter((object) => !isForeignObject(object, origins));
     const actions = getAvailableActions(context.actions, selection, {
         allowMutations,
         allowDelete,
