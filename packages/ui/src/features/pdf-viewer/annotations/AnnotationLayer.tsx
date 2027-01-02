@@ -417,6 +417,21 @@ const HANDLE_TARGET = 12;
 
 const CURSORS = { nwse: 'cursor-nwse-resize', nesw: 'cursor-nesw-resize' };
 
+/**
+ * Keeps the page still while one finger moves on an element. Two scroll or zoom, and the browser then cancels what the
+ * first one started. `touch-action` cannot say this: Safari gives no scroll to two fingers without one for one finger,
+ * and Chrome does not apply it to the line of a drawing. React only adds listeners that cannot prevent a scroll.
+ */
+function keepStillForOneFinger(element: Element | null) {
+    if (!element) return;
+    const prevent = (event: TouchEvent) => {
+        if (event.touches.length === 1 && event.cancelable) event.preventDefault();
+    };
+    const listener = prevent as EventListener;
+    element.addEventListener('touchmove', listener, { passive: false });
+    return () => element.removeEventListener('touchmove', listener);
+}
+
 /** The outline of the selected annotation, and what the pointer drags to move or resize it. */
 function Selection({ editor, annotation, turned, unit, controlsHeight, layerRef, outlineRef }: SelectionProps) {
     const { width, height } = pdfDisplayedSize(turned);
@@ -511,7 +526,7 @@ function Selection({ editor, annotation, turned, unit, controlsHeight, layerRef,
     const mover = {
         ...handlers(),
         'data-drag': 'move',
-        className: 'cursor-move touch-none',
+        className: 'cursor-move',
         fill: 'transparent',
         stroke: 'transparent',
         strokeWidth: BORDER_TARGET * unit,
@@ -522,6 +537,7 @@ function Selection({ editor, annotation, turned, unit, controlsHeight, layerRef,
     };
     return (
         <svg
+            ref={keepStillForOneFinger}
             aria-hidden="true"
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="none"
@@ -601,6 +617,9 @@ function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, 
     const surfaceRef = useRef<HTMLDivElement>(null);
     const crosshairRef = useRef<SVGCircleElement>(null);
     const helpId = useId();
+    const isDragged = drawBetween !== undefined || isFreehand;
+    // Not with a tool that only takes taps: one finger then scrolls, and one that shakes a little still taps.
+    useEffect(() => (isDragged ? keepStillForOneFinger(surfaceRef.current) : undefined), [isDragged]);
     /** Where the keyboard is. */
     const [crosshair, setCrosshair] = useState<PdfPoint>();
     const [pointer, setPointer] = useState<PdfPoint>();
@@ -723,7 +742,7 @@ function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, 
             aria-describedby={helpId}
             className={
                 isCovering
-                    ? 'pointer-events-auto absolute inset-0 cursor-crosshair touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+                    ? 'pointer-events-auto absolute inset-0 cursor-crosshair touch-manipulation outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
                     : 'absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
             }
             // Its focus ring is on the page too.
@@ -735,7 +754,7 @@ function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, 
                 hasDragged.current = false;
                 // The pointer draws from now on.
                 setCrosshair(undefined);
-                if (!(drawBetween || isFreehand) || event.button !== 0) return;
+                if (!isDragged || event.button !== 0) return;
                 event.currentTarget.setPointerCapture(event.pointerId);
                 pressed.current = { pointerId: event.pointerId, at: pointOf(event) };
                 strokeRef.current = [clampPoint(pointOf(event), turned)];

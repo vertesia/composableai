@@ -420,6 +420,7 @@ export function PdfPageSlider({
                 className={clsx('relative mx-auto w-fit border-[2px] border-transparent')}
                 onPointerDown={(event) => {
                     pressedAt.current = { x: event.clientX, y: event.clientY };
+                    editor.isByFinger.current = event.pointerType === 'touch';
                 }}
                 onClick={(event) => {
                     // The end of a selection of text is a click too.
