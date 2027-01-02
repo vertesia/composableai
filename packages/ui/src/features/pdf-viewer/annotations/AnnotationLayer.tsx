@@ -417,6 +417,16 @@ const HANDLE_TARGET = 12;
 
 const CURSORS = { nwse: 'cursor-nwse-resize', nesw: 'cursor-nesw-resize' };
 
+/**
+ * Keeps the page still while a finger drags a line of a drawing. A browser can ignore `touch-action` there, and would
+ * scroll instead. React only adds listeners that cannot prevent it.
+ */
+function keepScrollStill(element: SVGSVGElement) {
+    const prevent = (event: TouchEvent) => event.cancelable && event.preventDefault();
+    element.addEventListener('touchmove', prevent, { passive: false });
+    return () => element.removeEventListener('touchmove', prevent);
+}
+
 /** The outline of the selected annotation, and what the pointer drags to move or resize it. */
 function Selection({ editor, annotation, turned, unit, controlsHeight, layerRef, outlineRef }: SelectionProps) {
     const { width, height } = pdfDisplayedSize(turned);
@@ -522,6 +532,7 @@ function Selection({ editor, annotation, turned, unit, controlsHeight, layerRef,
     };
     return (
         <svg
+            ref={keepScrollStill}
             aria-hidden="true"
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="none"
@@ -723,9 +734,10 @@ function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, 
             aria-describedby={helpId}
             className={
                 isCovering
-                    ? 'pointer-events-auto absolute inset-0 cursor-crosshair touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+                    ? 'pointer-events-auto absolute inset-0 cursor-crosshair touch-pinch-zoom outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
                     : 'absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
             }
+            // One finger draws, and two move the page or zoom it: the browser then cancels what the first one started.
             // Its focus ring is on the page too.
             style={{ '--tw-ring-color': PAGE_INK } as CSSProperties}
             onKeyDown={onKeyDown}

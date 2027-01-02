@@ -846,7 +846,13 @@ export function useAnnotationEditor(
         },
         start,
         stop,
-        finish,
+        /** Ends the use of a tool, for the user. */
+        finish() {
+            // Text selected with a finger, for which the browser sends no event of a mouse.
+            const range = selectedRange();
+            if (range && isMarkTool(tool)) mark(tool, range);
+            finish();
+        },
         change,
         addPoint,
         addStep,
