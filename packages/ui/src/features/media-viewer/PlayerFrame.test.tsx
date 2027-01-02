@@ -48,6 +48,32 @@ it('plays with the space bar, also from a slider, and once while the key is held
     expect(play).toHaveBeenCalledOnce();
 });
 
+it('hides the controls over a video that plays, and shows them again with an error', async () => {
+    // jsdom has no errors of media: the player looks for them when it starts.
+    Object.defineProperty(HTMLMediaElement.prototype, 'error', { value: null, configurable: true });
+    await draw(<VideoPanel source="visit.mp4" />);
+    const player = screen.getByRole('group', { name: 'Media player' });
+    const video = player.querySelector('video') as HTMLVideoElement;
+    const isHidden = () => screen.getByRole('button', { name: 'Play' }).closest('.opacity-0') !== null;
+    expect(isHidden()).toBe(false);
+    Object.defineProperty(video, 'paused', { value: false });
+    const leave = () => act(async () => void fireEvent.mouseLeave(player));
+    await leave();
+    expect(isHidden()).toBe(true);
+    // A button that was clicked, and then used with the keyboard: it gets no focus again.
+    const mute = screen.getByRole('button', { name: 'Mute' });
+    fireEvent.keyDown(mute, { key: ' ' });
+    await leave();
+    expect(isHidden()).toBe(false);
+    fireEvent.blur(mute);
+    expect(isHidden()).toBe(true);
+    Object.defineProperty(video, 'error', { value: { code: 2, message: 'Lost' }, configurable: true });
+    await act(async () => void fireEvent.error(video));
+    expect(screen.getByRole('alert').textContent).toBe('Failed to load video');
+    expect(isHidden()).toBe(false);
+    Reflect.deleteProperty(HTMLMediaElement.prototype, 'error');
+});
+
 it('closes its menu with Escape, and not the dialog that it is in', async () => {
     const onClose = vi.fn();
     await draw(
