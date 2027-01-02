@@ -4,6 +4,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { Maximize2, MessageSquarePlus, X } from 'lucide-react';
 import {
     type MouseEvent,
+    type PointerEvent,
     type ReactNode,
     type RefObject,
     useCallback,
@@ -32,7 +33,7 @@ import {
     useAnnotationEditor,
 } from '../pdf-viewer/annotations/useAnnotationEditor.js';
 import { formatDuration } from './formats.js';
-import { isSameTime, seek, usePictureBox, usePictureTime } from './usePlayerPicture.js';
+import { isAt, seek, usePictureBox, usePictureTime } from './usePlayerPicture.js';
 
 /**
  * The height of the controls of the browser at the bottom of a video, in CSS pixels (chosen: a little more than in
@@ -87,13 +88,15 @@ export function AnnotatedMedia({
     const picture = usePictureBox(playerRef, isVideo && annotations !== undefined);
     const { width = 0, height = 0, box } = picture ?? {};
     const geometry = useMemo(() => pictureGeometry({ width, height }), [width, height]);
-    const { stopAt, isStoppedAt } = usePictureTime(playerRef, isVideo && annotations !== undefined);
+    const { stopAt, isStoppedAt, isStopped } = usePictureTime(playerRef, isVideo && annotations !== undefined);
     /** Of the picture that is drawn on, while a tool is on. */
     const drawingTime = useRef(0);
     const inTime: PicturesInTime = {
         isShown: useCallback((time) => time !== undefined && isStoppedAt(time.start), [isStoppedAt]),
         onStart: (annotation) => {
-            drawingTime.current = stopAt(annotation?.time?.start);
+            // Beside what is drawn on the picture already, which can have another time than its start.
+            const there = annotation ?? annotations?.items.find(({ time }) => time && isStoppedAt(time.start));
+            drawingTime.current = stopAt(there?.time?.start);
         },
         getTime: () => ({ start: drawingTime.current }),
     };
@@ -134,23 +137,36 @@ export function AnnotatedMedia({
     useEffect(() => {
         const player = playerRef.current;
         if (!tool || !player) return;
-        const onPlay = () => finishRef.current();
-        const onSeeking = () => !isSameTime(player.currentTime, drawingTime.current) && finishRef.current();
-        player.addEventListener('play', onPlay);
+        const finish = () => finishRef.current();
+        const onSeeking = () => !isAt(player, drawingTime.current) && finish();
+        // The last one: another file is played.
+        const events = ['play', 'emptied'];
+        for (const event of events) player.addEventListener(event, finish);
         player.addEventListener('seeking', onSeeking);
         return () => {
-            player.removeEventListener('play', onPlay);
+            for (const event of events) player.removeEventListener(event, finish);
             player.removeEventListener('seeking', onSeeking);
         };
     }, [tool, playerRef]);
 
+    const isOnControls = (y: number) =>
+        playerRef.current !== null && y > playerRef.current.getBoundingClientRect().bottom - CONTROLS_HEIGHT;
+    /** The selected drawing takes the pointer: not over the controls, which would be out of reach. */
+    const [givesWay, setGivesWay] = useState(false);
+    const onPointerMove = ({ buttons, clientY }: PointerEvent) => {
+        // A drag goes on there.
+        if (isVideo && buttons === 0) setGivesWay(isOnControls(clientY));
+    };
     /** A click on a drawing selects it, instead of what the browser does: it plays the video, or fills the screen. */
     const onPictureClick = (event: MouseEvent) => {
         const { target, clientX: x, clientY: y } = event;
-        if (editor.tool || !editor.isShown || !editor.annotationAt(1, x, y)) return;
-        const isOnControls =
-            target === playerRef.current && y > playerRef.current.getBoundingClientRect().bottom - CONTROLS_HEIGHT;
-        if (isOnControls) return;
+        if (!editor.isShown || (target === playerRef.current && isOnControls(y))) return;
+        if (editor.tool) {
+            // Beside the picture: playing would end the tool.
+            if (target === playerRef.current) event.preventDefault();
+            return;
+        }
+        if (!editor.annotationAt(1, x, y)) return;
         event.preventDefault();
         if (event.type === 'click') editor.clickPage(1, x, y, event.detail);
     };
@@ -210,13 +226,18 @@ export function AnnotatedMedia({
                     listClassName="bg-muted"
                 >
                     {hasTools && <AnnotationToolbar editor={editor} currentPage={1} />}
+                    {/* biome-ignore lint/a11y/noStaticElementInteractions: a shortcut for the mouse, the list does the same. */}
+                    {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above. */}
                     <div
                         // Where the left of a picture is must not depend on the language of the page.
                         dir={isVideo ? 'ltr' : undefined}
-                        className={isVideo ? 'relative col-start-2 row-start-1 bg-black' : 'shrink-0'}
-                        // A shortcut for the mouse: the list does the same.
-                        onClickCapture={onPictureClick}
-                        onDoubleClickCapture={onPictureClick}
+                        className={cn(
+                            isVideo ? 'relative col-start-2 row-start-1 bg-black' : 'shrink-0',
+                            givesWay && '[&_[data-drag]]:pointer-events-none!',
+                        )}
+                        onPointerMove={onPointerMove}
+                        onClick={onPictureClick}
+                        onDoubleClick={onPictureClick}
                     >
                         {children}
                         {hasTools && box && (
@@ -228,6 +249,10 @@ export function AnnotatedMedia({
                                 pageWidth={box.width}
                                 box={box}
                             />
+                        )}
+                        {/* Nothing is drawn on another picture, while the player looks for the one of the tool. */}
+                        {hasTools && editor.tool && !isStopped && (
+                            <div data-waits-for-picture className="absolute inset-0 cursor-progress" />
                         )}
                     </div>
                     {annotations && editor.isShown && (

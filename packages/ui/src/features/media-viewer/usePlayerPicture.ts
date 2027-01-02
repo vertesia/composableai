@@ -14,7 +14,15 @@ export const seek = (player: HTMLMediaElement, seconds: number) => {
     player.currentTime = seconds + SEEK_MARGIN;
 };
 
-export const isSameTime = (a: number, b: number) => Math.abs(a - b) < SAME_TIME;
+const isSameTime = (a: number, b: number) => Math.abs(a - b) < SAME_TIME;
+
+/** Where the player stops for a time: at its end, when the file was cut since. */
+const placeOf = ({ duration }: HTMLMediaElement, seconds: number) =>
+    Number.isFinite(duration) ? Math.min(seconds, duration) : seconds;
+
+/** Whether the player is at a time that it was put at. */
+export const isAt = (player: HTMLMediaElement, seconds: number) =>
+    isSameTime(player.currentTime, placeOf(player, seconds));
 
 /**
  * To the millisecond, upwards: a time just before the one of a picture shows the picture before it. What is added to a
@@ -79,6 +87,12 @@ export function usePictureTime(videoRef: RefObject<HTMLMediaElement | null>, isE
         if (video.currentTime > 0) update();
         const events = ['play', 'pause', 'seeking', 'seeked'];
         for (const event of events) video.addEventListener(event, update);
+        // It plays another file, from the start.
+        const forget = () => {
+            shownTime.current = undefined;
+            setStoppedAt(undefined);
+        };
+        video.addEventListener('emptied', forget);
 
         let request: number | undefined;
         const next = () => {
@@ -91,6 +105,7 @@ export function usePictureTime(videoRef: RefObject<HTMLMediaElement | null>, isE
         next();
         return () => {
             for (const event of events) video.removeEventListener(event, update);
+            video.removeEventListener('emptied', forget);
             if (request !== undefined) video.cancelVideoFrameCallback(request);
         };
     }, [videoRef, isEnabled]);
@@ -112,12 +127,10 @@ export function usePictureTime(videoRef: RefObject<HTMLMediaElement | null>, isE
 
     const isStoppedAt = useCallback(
         (seconds: number) => {
-            const end = videoRef.current?.duration;
-            // The file may have been cut since.
-            const time = end !== undefined && Number.isFinite(end) ? Math.min(seconds, end) : seconds;
-            return stoppedAt !== undefined && isSameTime(stoppedAt, time);
+            const video = videoRef.current;
+            return video !== null && stoppedAt !== undefined && isSameTime(stoppedAt, placeOf(video, seconds));
         },
         [videoRef, stoppedAt],
     );
-    return { stopAt, isStoppedAt };
+    return { stopAt, isStoppedAt, isStopped: stoppedAt !== undefined };
 }

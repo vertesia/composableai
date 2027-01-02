@@ -195,6 +195,11 @@ it('draws on the picture that is shown, and shows it only while the player is st
     act(() => tell?.(0, { mediaTime: 3.0333333 } as VideoFrameCallbackMetadata));
     await user.click(button('Rectangle'));
     expect(video.currentTime).toBeCloseTo(3.034, 3);
+    // Nothing is drawn before the player is there.
+    const isWaiting = () => document.querySelector('[data-waits-for-picture]') !== null;
+    expect(isWaiting()).toBe(true);
+    act(() => stopped(true));
+    expect(isWaiting()).toBe(false);
 
     const surface = screen.getByRole('application', { name: 'Draw on the image' });
     // Between the black bars above and below the picture.
@@ -225,6 +230,17 @@ it('draws on the picture that is shown, and shows it only while the player is st
         act(() => stopped(isStopped));
         expect(drawn()).toBe(isSeen);
     }
+
+    // On the same picture, a tool keeps its time.
+    video.currentTime = 3.0342;
+    act(() => stopped(true));
+    act(() => tell?.(0, { mediaTime: 3.02 } as VideoFrameCallbackMetadata));
+    await user.click(button('Rectangle'));
+    expect(video.currentTime).toBeCloseTo(3.0342, 4);
+    // Another file: what was there is not on it.
+    fireEvent.emptied(video);
+    expect(screen.queryByRole('application')).toBeNull();
+    expect(drawn()).toBe(false);
 });
 
 it('checks a start once it is known how long the recording is, and takes the one at its end', async () => {
