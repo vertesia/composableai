@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { ZenoClient } from './client.js';
 
 function clientWith(respond: () => Response) {
-    const fetch = vi.fn(async (_request: Request) => respond());
+    const fetch = vi.fn(async (_input: string | URL | Request) => respond());
     return { fetch, records: new ZenoClient({ serverUrl: 'https://api.example.com', apikey: 'test', fetch }).records };
 }
 const json = (body: unknown, status = 200) =>
@@ -13,7 +13,7 @@ it('sends queries and payloads to the records routes', async () => {
     await records.listDueRecords({ when: 'now', limit: 5 });
     await records.addMatterDocuments('m1', ['d1']);
 
-    const [due, add] = fetch.mock.calls.map(([request]) => request);
+    const [due, add] = fetch.mock.calls.map(([request]) => request as Request);
     expect(due.url).toBe('https://api.example.com/api/v1/records/due?when=now&limit=5');
     expect([add.method, add.url]).toEqual(['POST', 'https://api.example.com/api/v1/records/matters/m1/documents']);
     expect(await add.json()).toEqual({ document_ids: ['d1'] });
