@@ -1156,6 +1156,7 @@
     "pdf.accept": "수락",
     "pdf.accepted": "수락됨",
     "pdf.addComment": "댓글 추가",
+    "pdf.agent": "에이전트",
     "pdf.annotationAdded": "주석을 추가했습니다",
     "pdf.annotationChanged": "주석을 변경했습니다",
     "pdf.annotationCount_one": "주석 {{count}}개",

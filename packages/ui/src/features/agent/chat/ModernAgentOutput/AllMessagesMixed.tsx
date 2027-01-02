@@ -471,8 +471,8 @@ function SummaryUserBubble({
         <div className="mx-auto flex w-full max-w-3xl justify-end px-1">
             <div
                 className={cn(
-                    'max-w-[min(44rem,82%)] rounded-[1.35rem] bg-mixer-muted/35 px-4 py-2.5',
-                    'text-sm font-normal leading-6 text-foreground/90 bg-mixer-muted/35 shadow-sm',
+                    'max-w-[min(44rem,82%)] rounded-[1.35rem] bg-mixer-muted/35 px-4 py-2.5 compact:rounded-lg compact:px-3 compact:py-2',
+                    'text-sm font-normal leading-6 compact:leading-5 text-foreground/90 bg-mixer-muted/35 shadow-sm',
                     'wrap-break-word [overflow-wrap:anywhere]',
                     className,
                 )}
@@ -492,7 +492,7 @@ function SummaryUserBubble({
                             onArtifactOpen={onOpenArtifact}
                             components={markdownComponents}
                             className={cn(
-                                'agent-markdown vprose prose max-w-none wrap-break-word text-sm leading-6 text-foreground/90',
+                                'agent-markdown vprose prose max-w-none wrap-break-word text-sm leading-6 compact:leading-5 text-foreground/90',
                                 'prose-p:my-0 prose-p:leading-6 prose-a:text-foreground prose-a:underline prose-a:decoration-muted prose-a:underline-offset-4',
                                 '[&_p+_p]:mt-2',
                             )}
@@ -3402,7 +3402,7 @@ function AllMessagesMixedComponent({
             ref={containerRef}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable message log needs to accept keyboard focus for arrow-key navigation
             tabIndex={0}
-            className="flex-1 min-h-0 h-full w-full max-w-full overflow-y-auto overflow-x-hidden px-1.5 sm:px-2.5 lg:px-3 flex flex-col relative focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+            className="flex-1 min-h-0 h-full w-full max-w-full overflow-y-auto overflow-x-hidden px-1.5 sm:px-2.5 lg:px-3 compact:px-2 flex flex-col relative focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
             data-testid="all-messages-mixed"
             data-message-count={messages.length}
             data-streaming-count={streamingMessages.size}
@@ -3470,7 +3470,9 @@ function AllMessagesMixedComponent({
                 <div
                     className={cn(
                         'flex-1 flex flex-col justify-start w-full max-w-full',
-                        isSummaryView ? 'gap-6 px-2 py-6 sm:px-4' : 'gap-3 pb-4',
+                        isSummaryView
+                            ? 'gap-6 px-2 py-6 sm:px-4 compact:gap-3 compact:px-0 compact:py-3'
+                            : 'gap-3 pb-4',
                         messageListClassName,
                     )}
                 >

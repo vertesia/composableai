@@ -473,7 +473,7 @@ export default function MessageInput({
         // biome-ignore lint/a11y/noStaticElementInteractions: drag/drop target only; file selection is also exposed via the upload button.
         <div
             className={cn(
-                'px-3 py-3 shrink-0 transition-all fixed lg:sticky bottom-0 inset-s-0 inset-e-0 lg:inset-s-auto lg:inset-e-auto w-full bg-background/95 backdrop-blur z-10',
+                'px-3 py-3 compact:p-2 shrink-0 transition-all fixed lg:sticky bottom-0 inset-s-0 inset-e-0 lg:inset-s-auto lg:inset-e-auto w-full bg-background/95 backdrop-blur z-10',
                 isDragOver && canDropFiles && 'bg-info/10 border-info',
                 className,
             )}
@@ -508,7 +508,7 @@ export default function MessageInput({
             <ActiveWorkstreamsSummary activeWorkstreams={activeWorkstreams} onSelectWorkstream={onSelectWorkstream} />
 
             {/* Input row */}
-            <div className="mx-auto flex max-w-3xl flex-col gap-2 rounded-2xl border border-border/70 bg-mixer-muted/15 p-2.5 shadow-lg shadow-black/5 has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring">
+            <div className="mx-auto flex max-w-3xl flex-col gap-2 rounded-2xl border border-border/70 bg-mixer-muted/15 p-2.5 shadow-lg shadow-black/5 compact:gap-1 compact:rounded-md compact:border-input compact:bg-background compact:p-2 compact:shadow-none has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring">
                 {attachmentItems.length > 0 && (
                     <AttachmentPreviewList
                         items={attachmentItems}
@@ -540,7 +540,7 @@ export default function MessageInput({
                         rows={1}
                         style={{ maxHeight: '160px' }}
                         className={cn(
-                            'min-h-[44px] resize-none border-0 bg-transparent px-0 py-0 text-sm leading-6 shadow-none focus-visible:ring-0',
+                            'min-h-[44px] resize-none border-0 bg-transparent px-0 py-0 text-sm leading-6 shadow-none focus-visible:ring-0 compact:min-h-10 compact:leading-5',
                             inputClassName,
                         )}
                     />
@@ -714,7 +714,7 @@ export default function MessageInput({
                             variant="ghost"
                             size="icon"
                             className={cn(
-                                'size-9 rounded-full border border-border/60 bg-foreground text-background shadow-sm',
+                                'size-9 rounded-full border border-border/60 bg-foreground text-background shadow-sm compact:size-7',
                                 'hover:bg-foreground/90 hover:text-background',
                                 'disabled:bg-mixer-muted/25 disabled:text-muted disabled:opacity-100',
                                 '[&_svg]:text-destructive disabled:[&_svg]:text-muted',
@@ -734,7 +734,7 @@ export default function MessageInput({
                             variant="ghost"
                             size="icon"
                             className={cn(
-                                'size-9 rounded-full border border-border/60 bg-foreground text-background shadow-sm',
+                                'size-9 rounded-full border border-border/60 bg-foreground text-background shadow-sm compact:size-7',
                                 'hover:bg-foreground/90 hover:text-background',
                                 'disabled:bg-mixer-muted/25 disabled:text-muted disabled:opacity-100',
                             )}

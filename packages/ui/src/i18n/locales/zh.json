@@ -1156,6 +1156,7 @@
     "pdf.accept": "接受",
     "pdf.accepted": "已接受",
     "pdf.addComment": "添加评论",
+    "pdf.agent": "智能体",
     "pdf.annotationAdded": "已添加批注",
     "pdf.annotationChanged": "已更改批注",
     "pdf.annotationCount_one": "{{count}} 条批注",

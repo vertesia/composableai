@@ -1162,6 +1162,7 @@
     "pdf.accept": "Accetta",
     "pdf.accepted": "Accettato",
     "pdf.addComment": "Aggiungi un commento",
+    "pdf.agent": "Agente",
     "pdf.annotationAdded": "Annotazione aggiunta",
     "pdf.annotationChanged": "Annotazione modificata",
     "pdf.annotationCount_many": "{{count}} annotazioni",

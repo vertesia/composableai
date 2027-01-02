@@ -188,7 +188,13 @@ export function useAnnotationEditor(
     /** Whether what the user adds is a draft. */
     const [addsDrafts, setAddsDrafts] = useState(false);
     /** Whether the list shows the redaction marks, or the annotations. */
-    const [listsRedactions, setListsRedactions] = useState(false);
+    const [listsRedactions, setHasRedactionList] = useState(false);
+    /** Whether the conversation with the agent is there in place of the redaction marks. */
+    const [hasAgentView, setHasAgentView] = useState(false);
+    const setListsRedactions = (isRedactions: boolean) => {
+        setHasRedactionList(isRedactions);
+        setHasAgentView(false);
+    };
     const [hasAssistant, setHasAssistant] = useState(false);
     /** The redaction marks that the user rejected, until they ask an agent about them. */
     const [rejectedIds, setRejectedIds] = useState<readonly string[]>([]);
@@ -246,8 +252,12 @@ export function useAnnotationEditor(
     const [hadOnlyRedactions, setHadOnlyRedactions] = useState(hasOnlyRedactions);
     if (hadOnlyRedactions !== hasOnlyRedactions) {
         setHadOnlyRedactions(hasOnlyRedactions);
-        if (hadOnlyRedactions && isListOpen && !annotations?.canAdd) setListsRedactions(true);
+        if (hadOnlyRedactions && isListOpen && !annotations?.canAdd) setHasRedactionList(true);
     }
+    const showsAgent =
+        hasAgentView &&
+        (listsRedactions || hasOnlyRedactions) &&
+        annotations?.redactions?.renderAssistant !== undefined;
     const listed = useMemo(() => {
         const used = [editedId, writtenId, movingId];
         return [...(items ?? []), ...(heldEdit ? [heldEdit] : [])].filter(
@@ -668,6 +678,12 @@ export function useAnnotationEditor(
         listsRedactions: hasOnlyRedactions || (listsRedactions && annotations?.redactions !== undefined),
         hasOnlyRedactions,
         setListsRedactions,
+        /** Whether the conversation with the agent is shown. The marks count as listed then: it is about them. */
+        showsAgent,
+        showAgent() {
+            setHasRedactionList(true);
+            setHasAgentView(true);
+        },
         rejectedIds,
         forgetRejected: () => setRejectedIds([]),
         newReason,
@@ -819,7 +835,8 @@ export function useAnnotationEditor(
             if (tool) return;
             const hit = annotationAt(page, x, y);
             setSelectedId(hit?.id);
-            if (hit && !(isWriting && isUnsaved)) listOf(hit);
+            // The user can tell the agent about the mark that they choose.
+            if (hit && !(isWriting && isUnsaved) && !(showsAgent && hit.redaction)) listOf(hit);
             clearTimeout(listTimer.current);
             if (clickCount === 2 && hit?.canEdit && !(isWriting && isUnsaved)) {
                 // The word under it is not what the user wants.
