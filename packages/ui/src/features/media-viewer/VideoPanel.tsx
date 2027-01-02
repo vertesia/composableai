@@ -2,13 +2,14 @@ import { ContentNature, type ContentObject, POSTER_RENDITION_NAME, type VideoMet
 import { cn, Spinner } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
+import { AnnotatedMedia, type MediaAnnotationProps } from './AnnotatedMedia.js';
 import { WEB_SUPPORTED_VIDEO_FORMATS } from './formats.js';
 import { useCaptionTracks, type VideoCaptions } from './useCaptionTracks.js';
 import { useStableMediaObject } from './useStableMediaObject.js';
 
-interface VideoPanelProps {
+interface VideoPanelProps extends MediaAnnotationProps {
     /** Direct signed URL — used as-is, no resolution. */
     url?: string;
     /** Storage path; resolved via `client.files.getDownloadUrl`. */
@@ -31,7 +32,16 @@ interface VideoPanelProps {
  * Renders a video from a direct URL, a storage source path, or a Vertesia ContentObject.
  * Resolution priority: `url` > `source` > `object`. Poster image only resolves in object mode.
  */
-export function VideoPanel({ url, source, object: givenObject, captions, className }: VideoPanelProps) {
+export function VideoPanel({
+    url,
+    source,
+    object: givenObject,
+    captions,
+    className,
+    annotations,
+    headerContainer,
+}: VideoPanelProps) {
+    const playerRef = useRef<HTMLVideoElement>(null);
     // Not reloaded when the page reloads the same object (after an edit): a playing video goes on.
     const object = useStableMediaObject(givenObject);
     const { t } = useUITranslation();
@@ -58,25 +68,35 @@ export function VideoPanel({ url, source, object: givenObject, captions, classNa
         !webRendition &&
         !isOriginalWebSupported;
 
+    const file = url ?? source ?? `${object?.id}:${object?.content?.source}:${object?.content?.etag}`;
+    const shownFile = useRef<string>(undefined);
     useEffect(() => {
+        // A copy of the same file that is made meanwhile replaces it in the player: a comment that is being written stays.
+        if (shownFile.current !== file) {
+            setVideoUrl(undefined);
+            setPosterUrl(undefined);
+        }
+        shownFile.current = file;
         if (url && !client.files.isAuthenticatedDownloadUrl?.(url)) {
             setVideoUrl(url);
             setIsLoading(false);
             return;
         }
 
-        setVideoUrl(undefined);
-        setPosterUrl(undefined);
-
+        // The one of a file that was replaced meanwhile can come last.
+        let isReplaced = false;
+        const show = (loaded: string) => {
+            if (!isReplaced) setVideoUrl(loaded);
+        };
         const load = async () => {
             try {
                 if (url) {
-                    setVideoUrl(await browserFileUrl({ url }));
+                    show(await browserFileUrl({ url }));
                     return;
                 }
                 if (source) {
                     const downloadUrl = await client.files.getDownloadUrl(source);
-                    setVideoUrl(await browserFileUrl(downloadUrl));
+                    show(await browserFileUrl(downloadUrl));
                     return;
                 }
 
@@ -90,12 +110,12 @@ export function VideoPanel({ url, source, object: givenObject, captions, classNa
                     downloadUrl = await client.files.getDownloadUrl(object.content.source);
                 }
                 if (downloadUrl) {
-                    setVideoUrl(await browserFileUrl(downloadUrl));
+                    show(await browserFileUrl(downloadUrl));
                 }
             } catch (error) {
                 console.error('Failed to get video URL', error);
             } finally {
-                setIsLoading(false);
+                if (!isReplaced) setIsLoading(false);
             }
         };
 
@@ -105,15 +125,24 @@ export function VideoPanel({ url, source, object: givenObject, captions, classNa
         } else {
             setIsLoading(false);
         }
-    }, [url, source, object, webRendition, isOriginalWebSupported, client, browserFileUrl]);
+        return () => {
+            isReplaced = true;
+        };
+    }, [file, url, source, object, webRendition, isOriginalWebSupported, client, browserFileUrl]);
 
     useEffect(() => {
         if (!poster?.content?.source) return;
+        let isReplaced = false;
         client.files
             .getDownloadUrl(poster.content.source)
             .then(browserFileUrl)
-            .then(setPosterUrl)
+            .then((loaded) => {
+                if (!isReplaced) setPosterUrl(loaded);
+            })
             .catch((error) => console.error('Failed to load poster image', error));
+        return () => {
+            isReplaced = true;
+        };
     }, [poster, client, browserFileUrl]);
 
     if (showsObjectFallbackEmpty) {
@@ -127,7 +156,7 @@ export function VideoPanel({ url, source, object: givenObject, captions, classNa
         );
     }
 
-    if (isLoading) {
+    if (isLoading && !videoUrl) {
         return (
             <div className={cn('flex h-[400px] items-center justify-center', className)}>
                 <Spinner size="md" />
@@ -143,18 +172,32 @@ export function VideoPanel({ url, source, object: givenObject, captions, classNa
         );
     }
 
-    return (
+    const isAnnotated = annotations !== undefined || headerContainer !== undefined;
+    const player = (
         // biome-ignore lint/a11y/useMediaCaption: a video without captions or a transcript has no track to show
         <video
+            ref={playerRef}
             src={videoUrl}
             poster={posterUrl}
             controls
-            className={`w-full h-full object-contain ${className ?? ''}`.trim()}
+            className={cn('w-full h-full object-contain', !isAnnotated && className)}
         >
             {captionTracks.map((track) => (
                 <track key={track.src} kind="captions" src={track.src} srcLang={track.language} label={track.label} />
             ))}
             {t('media.videoNotSupported')}
         </video>
+    );
+    if (!isAnnotated) return player;
+    return (
+        <AnnotatedMedia
+            annotations={annotations}
+            headerContainer={headerContainer}
+            playerRef={playerRef}
+            isTall
+            className={className}
+        >
+            {player}
+        </AnnotatedMedia>
     );
 }

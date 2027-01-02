@@ -136,10 +136,17 @@ export function AnnotationToolbar({ editor, currentPage }: { editor: AnnotationE
                     </Button>
                 </div>
             )}
-            <span role="status" className="sr-only">
-                <span key={editor.message.count}>{editor.message.text}</span>
-            </span>
+            <AnnotationStatus editor={editor} />
         </>
+    );
+}
+
+/** Tells screen readers what the user did. */
+export function AnnotationStatus({ editor: { message } }: { editor: AnnotationEditor }) {
+    return (
+        <span role="status" className="sr-only">
+            <span key={message.count}>{message.text}</span>
+        </span>
     );
 }
 

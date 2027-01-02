@@ -106,7 +106,8 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
 
     const drawn = editor.drawn.filter(({ page }) => page === pageNumber);
     const unsaved = [...editor.saving, ...(editor.draft ? [editor.draft] : [])].filter(
-        ({ page }) => page === pageNumber,
+        (drawing): drawing is PdfAnnotationDrawing & { shape: PdfAnnotationShape } =>
+            drawing.page === pageNumber && drawing.shape.type !== 'moment',
     );
     const selected = drawn.find(({ id }) => id === selectedId);
 
@@ -191,7 +192,7 @@ const REDACTION_LOOKS = {
 } as const;
 
 interface ShapeProps {
-    drawing: Pick<PdfAnnotationDrawing, 'shape' | 'color' | 'text'> & Pick<PdfAnnotation, 'fill' | 'redaction'>;
+    drawing: { shape: PdfAnnotationShape } & Pick<PdfAnnotation, 'color' | 'text' | 'fill' | 'redaction'>;
     turned: PdfPageGeometry;
 }
 
