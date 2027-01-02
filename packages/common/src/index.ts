@@ -110,6 +110,7 @@ export * from './project.js';
 export * from './prompt.js';
 export * from './query.js';
 export * from './rate-limiter.js';
+export * from './records.js';
 export * from './refs.js';
 export * from './response-schema.js';
 export * from './roles/types.js';

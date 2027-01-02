@@ -1,4 +1,9 @@
-import { ACCOUNT_SCOPED_PERMISSIONS, CUSTOM_ROLE_ONLY_PERMISSIONS, Permission } from './access-control-values.js';
+import {
+    ACCOUNT_SCOPED_PERMISSIONS,
+    MARKUP_PERMISSIONS,
+    Permission,
+    RECORDS_PERMISSIONS,
+} from './access-control-values.js';
 
 export const OAUTH_SCOPE_OPENID = 'openid';
 export const OAUTH_SCOPE_PROFILE = 'profile';
@@ -32,14 +37,31 @@ const NON_OAUTH_PERMISSION_SCOPES = new Set<Permission>([
     // every client that requests all the advertised scopes. An OAuth client with `project:settings_write` already
     // manages content sources.
     Permission.content_source_manage,
-    // A connected assistant must not approve, release or destroy a record for the person who connected it, nor approve
-    // a redaction or open an original. The other markup permissions are not known to every token server yet.
-    ...CUSTOM_ROLE_ONLY_PERMISSIONS,
+    // Purging records is for development data only.
+    Permission.records_purge,
+    // A connected app must not approve a redaction or open an original. The other markup permissions are not known to
+    // every token server yet.
+    ...MARKUP_PERMISSIONS,
 ]);
 
-const OAUTH_PERMISSION_SCOPES = Object.values(Permission).filter((scope) => !NON_OAUTH_PERMISSION_SCOPES.has(scope));
+/**
+ * Scopes that a client may request, and that no server metadata lists yet: a token server that predates them refuses a
+ * client that registers with every listed scope.
+ */
+const UNLISTED_PERMISSION_SCOPES = new Set<Permission>(RECORDS_PERMISSIONS);
 
-/** The permissions a client may request as OAuth scopes. */
+const REQUESTABLE_PERMISSION_SCOPES = Object.values(Permission).filter(
+    (scope) => !NON_OAUTH_PERMISSION_SCOPES.has(scope),
+);
+
+const OAUTH_PERMISSION_SCOPES = REQUESTABLE_PERMISSION_SCOPES.filter((scope) => !UNLISTED_PERMISSION_SCOPES.has(scope));
+
+/** The permissions that servers list as OAuth scopes, and that a client gets when it names none. */
 export function getOAuthPermissionScopes(): Permission[] {
     return [...OAUTH_PERMISSION_SCOPES];
+}
+
+/** Every permission a client may request as an OAuth scope: the listed ones, and those it must name itself. */
+export function getRequestableOAuthPermissionScopes(): Permission[] {
+    return [...REQUESTABLE_PERMISSION_SCOPES];
 }

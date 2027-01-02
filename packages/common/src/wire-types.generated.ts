@@ -8389,6 +8389,348 @@ export type QuotaStandingAdmissionClass = QuotaStandingAdmissionClassFromSchema;
 export type QuotaEffectiveTier = QuotaEffectiveTierFromSchema;
 export type QuotaStandingResponse = QuotaStandingResponseFromSchema;
 export type QuotaTierResponse = QuotaTierResponseFromSchema;
+export type RecordsSettings = {
+    mode: 'off' | 'test' | 'governed';
+    available_mode?: 'test' | 'governed' | undefined;
+    release_wait_days: number;
+    destroy_wait_days: number;
+    check_again_days: number;
+    ai_proposals: boolean;
+    last_run_at?: string | undefined;
+    restored_at?: string | undefined;
+};
+export type UpdateRecordsSettingsPayload = {
+    mode?: 'test' | 'governed' | undefined;
+    release_wait_days?: number | undefined;
+    destroy_wait_days?: number | undefined;
+    check_again_days?: number | undefined;
+    ai_proposals?: boolean | undefined;
+};
+export type OpenMatterPayload = {
+    name: string;
+    filter?: Record<string, unknown> | undefined;
+    idempotency_key?: string | undefined;
+};
+export type Matter = {
+    id: string;
+    name: string;
+    owner: string;
+    filter?: Record<string, unknown> | undefined;
+    filter_applied_at?: string | undefined;
+    status: 'open' | 'released' | 'closed';
+    opened_at: string;
+    released_at?: string | undefined;
+    wait_ends_at?: string | undefined;
+};
+export type MatterDocumentCounts = {
+    total: number;
+    protected: number;
+    incomplete: number;
+    outside: number;
+};
+export type MatterDetails = {
+    id: string;
+    name: string;
+    owner: string;
+    filter?: Record<string, unknown> | undefined;
+    filter_applied_at?: string | undefined;
+    status: 'open' | 'released' | 'closed';
+    opened_at: string;
+    released_at?: string | undefined;
+    wait_ends_at?: string | undefined;
+    documents: MatterDocumentCounts;
+};
+export type MatterDocumentIdsPayload = {
+    document_ids: string[];
+};
+export type MatterDocumentsChange = {
+    done: string[];
+    failed: string[];
+};
+export type MatterDocumentsQuery = {
+    after?: string | undefined;
+    limit?: number | undefined;
+    name?: string | undefined;
+};
+export type MatterDocument = {
+    id: string;
+    name: string;
+    added_by: 'filter' | 'person' | 'agent';
+    added_at: string;
+    wait_ends_at?: string | undefined;
+};
+export type MatterDocumentPage = {
+    documents: MatterDocument[];
+    next?: string | undefined;
+};
+export type MatterExport = {
+    id: string;
+    created_by: string;
+    created_at: string;
+    revisions: number;
+    files: number;
+    missing: number;
+    withheld: number;
+};
+export type RecordsRunResponse = {
+    completed: boolean;
+};
+export type RecordsRestoreReport = {
+    lost_protection: {
+        count: number;
+        document_ids: string[];
+    };
+    returned: {
+        count: number;
+        document_ids: string[];
+    };
+};
+export type RecordSeriesRule = {
+    filter: Record<string, unknown>;
+    date_field: string;
+};
+export type SaveRecordSeriesPayload = {
+    code: string;
+    title: string;
+    description?: string | undefined;
+    authority?: string | undefined;
+    trigger: string;
+    period?: string | undefined;
+    action: 'destroy' | 'keep';
+    rule?: RecordSeriesRule | undefined;
+};
+export type RecordSeries = {
+    code: string;
+    title: string;
+    description?: string | undefined;
+    authority?: string | undefined;
+    trigger: string;
+    period?: string | undefined;
+    action: 'destroy' | 'keep';
+    rule?: RecordSeriesRule | undefined;
+    version: number;
+    effective_at: string;
+};
+export type RecordSeriesList = RecordSeries[];
+export type RecordQuote = {
+    text: string;
+    page?: number | undefined;
+};
+export type ProposeRecordPayload = {
+    document_id: string;
+    series_code: string;
+    start_date?: string | undefined;
+    quotes?: RecordQuote[] | undefined;
+    model?: string | undefined;
+    prompt_version?: string | undefined;
+};
+export type RecordProposal = {
+    id: string;
+    document: {
+        id: string;
+        name: string;
+        type?: string | undefined;
+    };
+    series_code: string;
+    series_version: number;
+    start_date?: string | undefined;
+    due_at?: string | undefined;
+    quotes: RecordQuote[];
+    author_type: 'rule' | 'model' | 'person';
+    model?: string | undefined;
+    created_at: string;
+    content_hash: string;
+};
+export type RecordProposalsQuery = {
+    series_code?: string | undefined;
+    type_id?: string | undefined;
+    after?: string | undefined;
+    limit?: number | undefined;
+};
+export type RecordProposalPage = {
+    proposals: RecordProposal[];
+    next?: string | undefined;
+};
+export type RecordProposalGroupList = {
+    series_code: string;
+    type?:
+        | {
+              id: string;
+              name?: string | undefined;
+          }
+        | undefined;
+    count: number;
+}[];
+export type DecideRecordProposalsPayload = {
+    items: {
+        proposal_id: string;
+        content_hash: string;
+    }[];
+    approve: boolean;
+    correction?:
+        | {
+              series_code: string;
+              series_version: number;
+              start_date?: string | undefined;
+          }
+        | undefined;
+};
+export type RecordDecisionResult = {
+    done: string[];
+    failed: {
+        proposal_id: string;
+        reason: 'not_found' | 'changed' | 'own_proposal' | 'in_intake' | 'outside_storage';
+    }[];
+};
+export type DocumentRecord = {
+    id: string;
+    state: 'declaring' | 'active' | 'due' | 'approved' | 'destroying' | 'destroyed';
+    reasons: {
+        type: 'series' | 'manual';
+        series?:
+            | {
+                  code: string;
+                  version: number;
+                  title: string;
+                  trigger: string;
+                  period?: string | undefined;
+              }
+            | undefined;
+        start_date?: string | undefined;
+        note?: string | undefined;
+        ends_at?: string | undefined;
+    }[];
+    due_at?: string | undefined;
+    version: number;
+};
+export type KeepRecordPayload = {
+    version: number;
+    note: string;
+    until: string;
+};
+export type CorrectRecordPayload = {
+    version: number;
+    series_code: string;
+    series_version: number;
+    start_date?: string | undefined;
+    note: string;
+};
+export type DueRecordsQuery = {
+    when: 'now' | 'later' | 'never';
+    after?: string | undefined;
+    limit?: number | undefined;
+};
+export type DueRecordPage = {
+    records: {
+        document: {
+            id: string;
+            name: string;
+            type?: string | undefined;
+        };
+        series_code?: string | undefined;
+        due_at?: string | undefined;
+    }[];
+    next?: string | undefined;
+};
+export type RecordBatchPathParams = {
+    batch_id: string;
+};
+export type RecordBatch = {
+    id: string;
+    status: 'review' | 'waiting' | 'running' | 'done' | 'cancelled';
+    records: number;
+    created_at: string;
+    approved_by?: string | undefined;
+    approved_at?: string | undefined;
+    starts_at?: string | undefined;
+};
+export type RecordBatchList = RecordBatch[];
+export type RecordBatchDetails = {
+    id: string;
+    status: 'review' | 'waiting' | 'running' | 'done' | 'cancelled';
+    records: number;
+    created_at: string;
+    approved_by?: string | undefined;
+    approved_at?: string | undefined;
+    starts_at?: string | undefined;
+    series: {
+        code: string;
+        count: number;
+    }[];
+    excluded: {
+        unreadable: number;
+        own: number;
+        files: number;
+    };
+    outside_files: number;
+    content_hash: string;
+};
+export type RecordBatchRecordsQuery = {
+    after?: string | undefined;
+    limit?: number | undefined;
+};
+export type RecordBatchPage = {
+    records: {
+        id: string;
+        document: {
+            id: string;
+            name: string;
+            type?: string | undefined;
+        };
+        series_code?: string | undefined;
+        due_at?: string | undefined;
+        obstacle?: 'own' | 'files' | undefined;
+    }[];
+    next?: string | undefined;
+};
+export type ApproveRecordBatchPayload = {
+    content_hash: string;
+    outside_files?: boolean | undefined;
+};
+export type RecordBatchCertificate = {
+    batch_id: string;
+    test: boolean;
+    status: 'running' | 'done';
+    approved_by: string;
+    approved_at: string;
+    remaining: number;
+    checked: string[];
+    not_checked: string;
+    records: {
+        id: string;
+        document_id: string;
+        title?: string | undefined;
+        revisions: number;
+        series?:
+            | {
+                  code: string;
+                  version: number;
+              }
+            | undefined;
+        due_at?: string | undefined;
+        started_at: string;
+        destroyed_at: string;
+        files: {
+            name: string;
+            sha256?: string | undefined;
+        }[];
+        kept: {
+            name: string;
+            reason: 'used' | 'not_included' | 'outside_storage';
+        }[];
+    }[];
+};
+export type MatterPathParams = {
+    matter_id: string;
+};
+export type MatterList = Matter[];
+export type RecordsDocumentPathParams = {
+    document_id: string;
+};
+export type MatterExportList = MatterExport[];
+export type MatterExportPathParams = {
+    export_id: string;
+};
 export type ResourceRef = {
     id: string;
     name: string;
@@ -15201,6 +15543,50 @@ export interface ApiComponentTypes {
     ContentSourceSampleFile: ContentSourceSampleFile;
     ContentSourceContentTypeCount: ContentSourceContentTypeCount;
     ContentSourceSampleDiscovery: ContentSourceSampleDiscovery;
+    RecordsSettings: RecordsSettings;
+    UpdateRecordsSettingsPayload: UpdateRecordsSettingsPayload;
+    MatterPathParams: MatterPathParams;
+    OpenMatterPayload: OpenMatterPayload;
+    Matter: Matter;
+    MatterDocumentCounts: MatterDocumentCounts;
+    MatterDetails: MatterDetails;
+    MatterList: MatterList;
+    MatterDocumentIdsPayload: MatterDocumentIdsPayload;
+    MatterDocumentsChange: MatterDocumentsChange;
+    RecordsDocumentPathParams: RecordsDocumentPathParams;
+    MatterDocumentsQuery: MatterDocumentsQuery;
+    MatterDocument: MatterDocument;
+    MatterDocumentPage: MatterDocumentPage;
+    MatterExport: MatterExport;
+    MatterExportList: MatterExportList;
+    MatterExportPathParams: MatterExportPathParams;
+    RecordsRunResponse: RecordsRunResponse;
+    RecordsRestoreReport: RecordsRestoreReport;
+    RecordSeriesRule: RecordSeriesRule;
+    SaveRecordSeriesPayload: SaveRecordSeriesPayload;
+    RecordSeries: RecordSeries;
+    RecordSeriesList: RecordSeriesList;
+    RecordQuote: RecordQuote;
+    ProposeRecordPayload: ProposeRecordPayload;
+    RecordProposal: RecordProposal;
+    RecordProposalsQuery: RecordProposalsQuery;
+    RecordProposalPage: RecordProposalPage;
+    RecordProposalGroupList: RecordProposalGroupList;
+    DecideRecordProposalsPayload: DecideRecordProposalsPayload;
+    RecordDecisionResult: RecordDecisionResult;
+    DocumentRecord: DocumentRecord;
+    KeepRecordPayload: KeepRecordPayload;
+    CorrectRecordPayload: CorrectRecordPayload;
+    DueRecordsQuery: DueRecordsQuery;
+    DueRecordPage: DueRecordPage;
+    RecordBatchPathParams: RecordBatchPathParams;
+    RecordBatch: RecordBatch;
+    RecordBatchList: RecordBatchList;
+    RecordBatchDetails: RecordBatchDetails;
+    RecordBatchRecordsQuery: RecordBatchRecordsQuery;
+    RecordBatchPage: RecordBatchPage;
+    ApproveRecordBatchPayload: ApproveRecordBatchPayload;
+    RecordBatchCertificate: RecordBatchCertificate;
     CollectionSecuritySettingsResponse: CollectionSecuritySettingsResponse;
     CollectionMembersUpdateResult: CollectionMembersUpdateResult;
     CollectionMembersUpdatePayload: CollectionMembersUpdatePayload;

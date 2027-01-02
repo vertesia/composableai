@@ -50669,6 +50669,1733 @@
       }
     }
   },
+  "RecordsSettings": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "off",
+          "test",
+          "governed"
+        ]
+      },
+      "available_mode": {
+        "type": "string",
+        "enum": [
+          "test",
+          "governed"
+        ],
+        "description": "The mode that can be turned on here, while records management is off. Absent when none can."
+      },
+      "release_wait_days": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Days that a released matter keeps holding its documents."
+      },
+      "destroy_wait_days": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Days between the approval of a batch and its destruction."
+      },
+      "check_again_days": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Days between the start of a destruction and the last look at what it removed. Only then is it certified."
+      },
+      "ai_proposals": {
+        "type": "boolean",
+        "description": "Whether a model proposes a series for the documents that no rule matches."
+      },
+      "last_run_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the regular job last did all its work in this project."
+      },
+      "restored_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the database was found to be restored from a backup. No hold ends and nothing is destroyed until a person has reviewed it."
+      }
+    },
+    "required": [
+      "mode",
+      "release_wait_days",
+      "destroy_wait_days",
+      "check_again_days",
+      "ai_proposals"
+    ],
+    "additionalProperties": false
+  },
+  "UpdateRecordsSettingsPayload": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "test",
+          "governed"
+        ],
+        "description": "Turns records management on. `test` is for development data, and purging the project turns it off. `governed` is for production data, in an environment that is open to it. It cannot be turned off."
+      },
+      "release_wait_days": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3650,
+        "description": "Applies to later releases. A wait that has started keeps its end."
+      },
+      "destroy_wait_days": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3650,
+        "description": "Applies to later approvals. A wait that has started keeps its end."
+      },
+      "check_again_days": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3650,
+        "description": "An upload URL issued before a destruction works for up to 7 days: use less for tests only."
+      },
+      "ai_proposals": {
+        "type": "boolean",
+        "description": "Lets the regular job ask a model which series fits each document without a proposal. It uses the default model of the project. A person still approves each record."
+      }
+    },
+    "additionalProperties": false
+  },
+  "MatterPathParams": {
+    "type": "object",
+    "properties": {
+      "matter_id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      }
+    },
+    "required": [
+      "matter_id"
+    ],
+    "additionalProperties": false
+  },
+  "OpenMatterPayload": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "filter": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "MongoDB query on documents. The matter holds every match, those the caller may not read included."
+      },
+      "idempotency_key": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
+        "description": "Repeating a request of the project with the same key returns the matter it opened. The same key with other input is refused with 422."
+      }
+    },
+    "required": [
+      "name"
+    ],
+    "additionalProperties": false
+  },
+  "Matter": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "owner": {
+        "type": "string",
+        "description": "Principal ref of the person who opened it."
+      },
+      "filter": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "filter_applied_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the filter last ran over all documents. Absent until it did once."
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "open",
+          "released",
+          "closed"
+        ]
+      },
+      "opened_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "released_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "wait_ends_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Until then a released matter holds its documents."
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "owner",
+      "status",
+      "opened_at"
+    ],
+    "additionalProperties": false
+  },
+  "MatterDocumentCounts": {
+    "type": "object",
+    "properties": {
+      "total": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "protected": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Every file has its protected copy."
+      },
+      "incomplete": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Cannot be changed, but a file has no protected copy yet, or its original was altered."
+      },
+      "outside": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "The file is not in the storage of the project, so only the document itself is protected."
+      }
+    },
+    "required": [
+      "total",
+      "protected",
+      "incomplete",
+      "outside"
+    ],
+    "additionalProperties": false,
+    "description": "Documents that the matter holds, each counted in one group."
+  },
+  "MatterDetails": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "owner": {
+        "type": "string",
+        "description": "Principal ref of the person who opened it."
+      },
+      "filter": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "filter_applied_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the filter last ran over all documents. Absent until it did once."
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "open",
+          "released",
+          "closed"
+        ]
+      },
+      "opened_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "released_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "wait_ends_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Until then a released matter holds its documents."
+      },
+      "documents": {
+        "$ref": "#/components/schemas/MatterDocumentCounts"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "owner",
+      "status",
+      "opened_at",
+      "documents"
+    ],
+    "additionalProperties": false
+  },
+  "MatterList": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/Matter"
+    }
+  },
+  "MatterDocumentIdsPayload": {
+    "type": "object",
+    "properties": {
+      "document_ids": {
+        "minItems": 1,
+        "maxItems": 1000,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        }
+      }
+    },
+    "required": [
+      "document_ids"
+    ],
+    "additionalProperties": false
+  },
+  "MatterDocumentsChange": {
+    "type": "object",
+    "properties": {
+      "done": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "failed": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Not a document that the caller may read, or not in the matter."
+      }
+    },
+    "required": [
+      "done",
+      "failed"
+    ],
+    "additionalProperties": false
+  },
+  "RecordsDocumentPathParams": {
+    "type": "object",
+    "properties": {
+      "document_id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      }
+    },
+    "required": [
+      "document_id"
+    ],
+    "additionalProperties": false
+  },
+  "MatterDocumentsQuery": {
+    "type": "object",
+    "properties": {
+      "after": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$",
+        "description": "The `next` of the page before."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Text that the name contains."
+      }
+    },
+    "additionalProperties": false
+  },
+  "MatterDocument": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "added_by": {
+        "type": "string",
+        "enum": [
+          "filter",
+          "person",
+          "agent"
+        ]
+      },
+      "added_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "wait_ends_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Set when the document was taken out of the matter, which holds it until then."
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "added_by",
+      "added_at"
+    ],
+    "additionalProperties": false
+  },
+  "MatterDocumentPage": {
+    "type": "object",
+    "properties": {
+      "documents": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/MatterDocument"
+        },
+        "description": "Only the documents that the caller may read."
+      },
+      "next": {
+        "type": "string",
+        "description": "Absent on the last page."
+      }
+    },
+    "required": [
+      "documents"
+    ],
+    "additionalProperties": false
+  },
+  "MatterExport": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "created_by": {
+        "type": "string",
+        "description": "Principal ref of the person who made it."
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "revisions": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "files": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Originals and texts. A file that revisions share counts once."
+      },
+      "missing": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Revisions with an original or a text that has no protected copy."
+      },
+      "withheld": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Revisions that the matter held and that the person who made the export may not read."
+      }
+    },
+    "required": [
+      "id",
+      "created_by",
+      "created_at",
+      "revisions",
+      "files",
+      "missing",
+      "withheld"
+    ],
+    "additionalProperties": false,
+    "description": "The list of files that each download of the export has."
+  },
+  "MatterExportList": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/MatterExport"
+    }
+  },
+  "MatterExportPathParams": {
+    "type": "object",
+    "properties": {
+      "export_id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      }
+    },
+    "required": [
+      "export_id"
+    ],
+    "additionalProperties": false
+  },
+  "RecordsRunResponse": {
+    "type": "object",
+    "properties": {
+      "completed": {
+        "type": "boolean",
+        "description": "False when there was too much to do in one request, or something failed. Ask again to go on."
+      }
+    },
+    "required": [
+      "completed"
+    ],
+    "additionalProperties": false
+  },
+  "RecordsRestoreReport": {
+    "type": "object",
+    "properties": {
+      "lost_protection": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "document_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            },
+            "description": "The first 1,000."
+          }
+        },
+        "required": [
+          "count",
+          "document_ids"
+        ],
+        "additionalProperties": false,
+        "description": "Documents with a protected copy that the ledger does not know: they lost a hold or a record."
+      },
+      "returned": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "document_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            },
+            "description": "The first 1,000."
+          }
+        },
+        "required": [
+          "count",
+          "document_ids"
+        ],
+        "additionalProperties": false,
+        "description": "Documents that were destroyed, and that the backup brought back."
+      }
+    },
+    "required": [
+      "lost_protection",
+      "returned"
+    ],
+    "additionalProperties": false
+  },
+  "RecordSeriesRule": {
+    "type": "object",
+    "properties": {
+      "filter": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "MongoDB query on documents, such as their type and properties."
+      },
+      "date_field": {
+        "type": "string",
+        "pattern": "^(created_at|properties(\\.[A-Za-z0-9_-]+)+)$",
+        "description": "The field with the start date, such as `properties.end_date`."
+      }
+    },
+    "required": [
+      "filter",
+      "date_field"
+    ],
+    "additionalProperties": false,
+    "description": "Proposes the series for the documents that match. A person still approves each record."
+  },
+  "SaveRecordSeriesPayload": {
+    "type": "object",
+    "properties": {
+      "code": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$"
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "description": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000,
+        "description": "Which documents belong to it. The model that proposes series reads it."
+      },
+      "authority": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500,
+        "description": "The law or policy it comes from."
+      },
+      "trigger": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "What starts the retention period, such as the end of the contract."
+      },
+      "period": {
+        "type": "string",
+        "pattern": "^P([1-9]\\d{0,2}Y|[1-9]\\d{0,3}[MD])$",
+        "description": "Years, months or days, such as `P7Y`. Only with the action `destroy`."
+      },
+      "action": {
+        "type": "string",
+        "enum": [
+          "destroy",
+          "keep"
+        ],
+        "description": "What happens at the end of the period. A record of a series to `keep` is never due."
+      },
+      "rule": {
+        "$ref": "#/components/schemas/RecordSeriesRule"
+      }
+    },
+    "required": [
+      "code",
+      "title",
+      "trigger",
+      "action"
+    ],
+    "additionalProperties": false
+  },
+  "RecordSeries": {
+    "type": "object",
+    "properties": {
+      "code": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$"
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "description": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000,
+        "description": "Which documents belong to it. The model that proposes series reads it."
+      },
+      "authority": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500,
+        "description": "The law or policy it comes from."
+      },
+      "trigger": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "What starts the retention period, such as the end of the contract."
+      },
+      "period": {
+        "type": "string",
+        "pattern": "^P([1-9]\\d{0,2}Y|[1-9]\\d{0,3}[MD])$",
+        "description": "Years, months or days, such as `P7Y`. Only with the action `destroy`."
+      },
+      "action": {
+        "type": "string",
+        "enum": [
+          "destroy",
+          "keep"
+        ],
+        "description": "What happens at the end of the period. A record of a series to `keep` is never due."
+      },
+      "rule": {
+        "$ref": "#/components/schemas/RecordSeriesRule"
+      },
+      "version": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Records keep the version they were approved for."
+      },
+      "effective_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "required": [
+      "code",
+      "title",
+      "trigger",
+      "action",
+      "version",
+      "effective_at"
+    ],
+    "additionalProperties": false,
+    "description": "An entry of the retention schedule, in its latest version."
+  },
+  "RecordSeriesList": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/RecordSeries"
+    }
+  },
+  "RecordQuote": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "additionalProperties": false,
+    "description": "A passage of the document."
+  },
+  "ProposeRecordPayload": {
+    "type": "object",
+    "properties": {
+      "document_id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
+      "series_code": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$"
+      },
+      "start_date": {
+        "type": "string",
+        "pattern": "^[12]\\d{3}-\\d{2}-\\d{2}$",
+        "format": "date",
+        "description": "The day that starts the retention period. Leave it out when the document does not say."
+      },
+      "quotes": {
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/RecordQuote"
+        }
+      },
+      "model": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "The model that made the proposal."
+      },
+      "prompt_version": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "required": [
+      "document_id",
+      "series_code"
+    ],
+    "additionalProperties": false
+  },
+  "RecordProposal": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "document": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "series_code": {
+        "type": "string"
+      },
+      "series_version": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "The latest version, which an approval applies."
+      },
+      "start_date": {
+        "type": "string",
+        "pattern": "^[12]\\d{3}-\\d{2}-\\d{2}$",
+        "format": "date"
+      },
+      "due_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the record would be due, if it is approved."
+      },
+      "quotes": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/RecordQuote"
+        }
+      },
+      "author_type": {
+        "type": "string",
+        "enum": [
+          "rule",
+          "model",
+          "person"
+        ]
+      },
+      "model": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "content_hash": {
+        "type": "string",
+        "description": "The content and the series under review, to send back with the decision."
+      }
+    },
+    "required": [
+      "id",
+      "document",
+      "series_code",
+      "series_version",
+      "quotes",
+      "author_type",
+      "created_at",
+      "content_hash"
+    ],
+    "additionalProperties": false
+  },
+  "RecordProposalsQuery": {
+    "type": "object",
+    "properties": {
+      "series_code": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$"
+      },
+      "type_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Only documents of this type, as in the groups. `none`: those without a type."
+      },
+      "after": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$",
+        "description": "The `next` of the page before."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      }
+    },
+    "additionalProperties": false
+  },
+  "RecordProposalPage": {
+    "type": "object",
+    "properties": {
+      "proposals": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/RecordProposal"
+        },
+        "description": "Only for the documents that the caller may read."
+      },
+      "next": {
+        "type": "string",
+        "description": "Absent on the last page."
+      }
+    },
+    "required": [
+      "proposals"
+    ],
+    "additionalProperties": false
+  },
+  "RecordProposalGroupList": {
+    "type": "array",
+    "items": {
+      "type": "object",
+      "properties": {
+        "series_code": {
+          "type": "string"
+        },
+        "type": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "count": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "series_code",
+        "count"
+      ],
+      "additionalProperties": false
+    },
+    "description": "How many proposals wait, by series and document type."
+  },
+  "DecideRecordProposalsPayload": {
+    "type": "object",
+    "properties": {
+      "items": {
+        "minItems": 1,
+        "maxItems": 100,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "proposal_id": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            },
+            "content_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "proposal_id",
+            "content_hash"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "approve": {
+        "type": "boolean",
+        "description": "False: the document is not a record."
+      },
+      "correction": {
+        "type": "object",
+        "properties": {
+          "series_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$"
+          },
+          "series_version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The one the person saw. It must be the latest."
+          },
+          "start_date": {
+            "type": "string",
+            "pattern": "^[12]\\d{3}-\\d{2}-\\d{2}$",
+            "format": "date"
+          }
+        },
+        "required": [
+          "series_code",
+          "series_version"
+        ],
+        "additionalProperties": false,
+        "description": "Replaces what was proposed. Only when approving."
+      }
+    },
+    "required": [
+      "items",
+      "approve"
+    ],
+    "additionalProperties": false
+  },
+  "RecordDecisionResult": {
+    "type": "object",
+    "properties": {
+      "done": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Ids of the proposals that were answered."
+      },
+      "failed": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "proposal_id": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "not_found",
+                "changed",
+                "own_proposal",
+                "in_intake",
+                "outside_storage"
+              ]
+            }
+          },
+          "required": [
+            "proposal_id",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "done",
+      "failed"
+    ],
+    "additionalProperties": false
+  },
+  "DocumentRecord": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "declaring",
+          "active",
+          "due",
+          "approved",
+          "destroying",
+          "destroyed"
+        ],
+        "description": "`declaring`: locked, but a file has no protected copy yet."
+      },
+      "reasons": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "series",
+                "manual"
+              ]
+            },
+            "series": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "title": {
+                  "type": "string"
+                },
+                "trigger": {
+                  "type": "string"
+                },
+                "period": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "version",
+                "title",
+                "trigger"
+              ],
+              "additionalProperties": false,
+              "description": "The version of the series that applies to this record."
+            },
+            "start_date": {
+              "type": "string",
+              "pattern": "^[12]\\d{3}-\\d{2}-\\d{2}$",
+              "format": "date",
+              "description": "The day the period of the series starts from."
+            },
+            "note": {
+              "type": "string"
+            },
+            "ends_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Absent while no end is known."
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "due_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "version": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Raised by each change. Send it back to change the record."
+      }
+    },
+    "required": [
+      "id",
+      "state",
+      "reasons",
+      "version"
+    ],
+    "additionalProperties": false
+  },
+  "KeepRecordPayload": {
+    "type": "object",
+    "properties": {
+      "version": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "note": {
+        "type": "string",
+        "maxLength": 1000,
+        "pattern": "\\S",
+        "description": "Why the document is kept longer."
+      },
+      "until": {
+        "type": "string",
+        "pattern": "^[12]\\d{3}-\\d{2}-\\d{2}$",
+        "format": "date",
+        "description": "The last day it is kept for this reason. It must be in the future."
+      }
+    },
+    "required": [
+      "version",
+      "note",
+      "until"
+    ],
+    "additionalProperties": false
+  },
+  "CorrectRecordPayload": {
+    "type": "object",
+    "properties": {
+      "version": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "series_code": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$"
+      },
+      "series_version": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "The one the person saw: the latest one, or the one the record already has."
+      },
+      "start_date": {
+        "type": "string",
+        "pattern": "^[12]\\d{3}-\\d{2}-\\d{2}$",
+        "format": "date"
+      },
+      "note": {
+        "type": "string",
+        "maxLength": 1000,
+        "pattern": "\\S",
+        "description": "Why: a correction can shorten how long it is kept."
+      }
+    },
+    "required": [
+      "version",
+      "series_code",
+      "series_version",
+      "note"
+    ],
+    "additionalProperties": false
+  },
+  "DueRecordsQuery": {
+    "type": "object",
+    "properties": {
+      "when": {
+        "type": "string",
+        "enum": [
+          "now",
+          "later",
+          "never"
+        ],
+        "description": "`never`: the series is kept permanently, or the date that starts its period is not known."
+      },
+      "after": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}(:-?\\d{1,16})?$",
+        "description": "The `next` of the page before."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      }
+    },
+    "required": [
+      "when"
+    ],
+    "additionalProperties": false
+  },
+  "DueRecordPage": {
+    "type": "object",
+    "properties": {
+      "records": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "document": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "series_code": {
+              "type": "string"
+            },
+            "due_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "document"
+          ],
+          "additionalProperties": false
+        },
+        "description": "Only the documents that the caller may read, the earliest due first."
+      },
+      "next": {
+        "type": "string",
+        "description": "Absent on the last page."
+      }
+    },
+    "required": [
+      "records"
+    ],
+    "additionalProperties": false
+  },
+  "RecordBatchPathParams": {
+    "type": "object",
+    "properties": {
+      "batch_id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      }
+    },
+    "required": [
+      "batch_id"
+    ],
+    "additionalProperties": false
+  },
+  "RecordBatch": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "review",
+          "waiting",
+          "running",
+          "done",
+          "cancelled"
+        ],
+        "description": "`waiting`: approved. The destruction starts at `starts_at`. `running`: it has started, and nobody can stop it. `done`: every record left in the batch is destroyed."
+      },
+      "records": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "A record that is held, kept longer or corrected leaves the batch, also after the approval."
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "approved_by": {
+        "type": "string",
+        "description": "Principal ref."
+      },
+      "approved_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "starts_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "required": [
+      "id",
+      "status",
+      "records",
+      "created_at"
+    ],
+    "additionalProperties": false
+  },
+  "RecordBatchList": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/RecordBatch"
+    }
+  },
+  "RecordBatchDetails": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "review",
+          "waiting",
+          "running",
+          "done",
+          "cancelled"
+        ],
+        "description": "`waiting`: approved. The destruction starts at `starts_at`. `running`: it has started, and nobody can stop it. `done`: every record left in the batch is destroyed."
+      },
+      "records": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "A record that is held, kept longer or corrected leaves the batch, also after the approval."
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "approved_by": {
+        "type": "string",
+        "description": "Principal ref."
+      },
+      "approved_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "starts_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "series": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "code",
+            "count"
+          ],
+          "additionalProperties": false
+        },
+        "description": "Of the records whose document the caller may read."
+      },
+      "excluded": {
+        "type": "object",
+        "properties": {
+          "unreadable": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The caller may not read the document."
+          },
+          "own": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The caller proposed or changed the record."
+          },
+          "files": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "A file has no protected copy, or changed since."
+          }
+        },
+        "required": [
+          "unreadable",
+          "own",
+          "files"
+        ],
+        "additionalProperties": false,
+        "description": "The records that the caller cannot approve. They go to another batch."
+      },
+      "outside_files": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Files of the records that are in the storage of the project, but not in the folder of their document. The approval tells whether they are destroyed too."
+      },
+      "content_hash": {
+        "type": "string",
+        "description": "Identifies the records as they are now, and those that the caller can approve. Send it to approve."
+      }
+    },
+    "required": [
+      "id",
+      "status",
+      "records",
+      "created_at",
+      "series",
+      "excluded",
+      "outside_files",
+      "content_hash"
+    ],
+    "additionalProperties": false
+  },
+  "RecordBatchRecordsQuery": {
+    "type": "object",
+    "properties": {
+      "after": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$",
+        "description": "The `next` of the page before."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      }
+    },
+    "additionalProperties": false
+  },
+  "RecordBatchPage": {
+    "type": "object",
+    "properties": {
+      "records": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "document": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "series_code": {
+              "type": "string"
+            },
+            "due_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "obstacle": {
+              "type": "string",
+              "enum": [
+                "own",
+                "files"
+              ],
+              "description": "Why the caller cannot approve it. See `excluded`."
+            }
+          },
+          "required": [
+            "id",
+            "document"
+          ],
+          "additionalProperties": false
+        },
+        "description": "Only those whose document the caller may read."
+      },
+      "next": {
+        "type": "string",
+        "description": "Absent on the last page."
+      }
+    },
+    "required": [
+      "records"
+    ],
+    "additionalProperties": false
+  },
+  "ApproveRecordBatchPayload": {
+    "type": "object",
+    "properties": {
+      "content_hash": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "outside_files": {
+        "type": "boolean",
+        "description": "Destroys the `outside_files` of the batch too, unless another document uses them. Otherwise the certificate lists them as kept."
+      }
+    },
+    "required": [
+      "content_hash"
+    ],
+    "additionalProperties": false
+  },
+  "RecordBatchCertificate": {
+    "type": "object",
+    "properties": {
+      "batch_id": {
+        "type": "string"
+      },
+      "test": {
+        "type": "boolean",
+        "description": "It proves nothing: the project uses the test mode."
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "running",
+          "done"
+        ]
+      },
+      "approved_by": {
+        "type": "string",
+        "description": "Principal ref."
+      },
+      "approved_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "remaining": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Records of the batch that are not destroyed yet, or not checked for the last time."
+      },
+      "checked": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What was removed for each record, and checked twice."
+      },
+      "not_checked": {
+        "type": "string"
+      },
+      "records": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "document_id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "revisions": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "series": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "code",
+                "version"
+              ],
+              "additionalProperties": false
+            },
+            "due_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "destroyed_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the last check found nothing."
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "description": "The originals that were destroyed."
+            },
+            "kept": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "used",
+                      "not_included",
+                      "outside_storage"
+                    ],
+                    "description": "`used`: by another document. `not_included`: in the approval. `outside_storage`: not in the storage of the project."
+                  }
+                },
+                "required": [
+                  "name",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "document_id",
+            "revisions",
+            "started_at",
+            "destroyed_at",
+            "files",
+            "kept"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "batch_id",
+      "test",
+      "status",
+      "approved_by",
+      "approved_at",
+      "remaining",
+      "checked",
+      "not_checked",
+      "records"
+    ],
+    "additionalProperties": false
+  },
   "UpdateAgentArtifactContentResponse": {
     "type": "object",
     "properties": {
