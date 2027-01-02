@@ -115,3 +115,24 @@ it('goes on with the arrow keys past an object that its companion stands for', a
     fireEvent.keyDown(document.body, { key: 'ArrowDown' });
     expect(screen.getByTestId('overview').textContent).toBe('File of three');
 });
+
+it('goes on with the arrow keys from an object that is left out while it is previewed', async () => {
+    mocks.search.mockResolvedValue({ results: ['one', 'two', 'three'].map((id) => ({ id, name: id })), facets: {} });
+    const list = (hidden?: string) => (
+        <I18nProvider lng="en">
+            <ObjectCompanionContext.Provider value={{ isHidden: ({ id }) => id === hidden, renderBadge: () => null }}>
+                <DocumentSearchProvider>
+                    <DocumentSearchResults renderFile={({ id }) => `File of ${id}`} />
+                </DocumentSearchProvider>
+            </ObjectCompanionContext.Provider>
+        </I18nProvider>
+    );
+    const { rerender } = render(list());
+    fireEvent.click(await screen.findByRole('button', { name: 'Open the first' }));
+    await screen.findByTestId('overview');
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+    expect(screen.getByTestId('overview').textContent).toBe('File of two');
+    rerender(list('two'));
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+    expect(screen.getByTestId('overview').textContent).toBe('File of three');
+});

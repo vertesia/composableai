@@ -380,8 +380,14 @@ export function DocumentSearchResults({
         if (obj) showPreview(obj);
     };
 
+    // What is previewed keeps its place among the others when the list leaves it out meanwhile.
+    const previewedObjects = useMemo(() => {
+        const shown = new Set(shownObjects);
+        return objects.filter((object) => shown.has(object) || object.id === selectedId);
+    }, [objects, shownObjects, selectedId]);
+
     // While a preview is open, the arrow keys open the previous or next object of the list.
-    usePreviewArrowKeys(shownObjects, selectedId, showPreview);
+    usePreviewArrowKeys(previewedObjects, selectedId, showPreview);
 
     const onSortChange = (next: DocumentSort) => {
         setSort(next);
@@ -430,8 +436,8 @@ export function DocumentSearchResults({
     // Tells the page which objects surround the previewed one, for its "previous" and "next" buttons.
     const reportNeighbors = pagePreview?.setNeighbors;
     useEffect(() => {
-        reportNeighbors?.(previewNeighbors(shownObjects, selectedId));
-    }, [reportNeighbors, selectedId, shownObjects]);
+        reportNeighbors?.(previewNeighbors(previewedObjects, selectedId));
+    }, [reportNeighbors, selectedId, previewedObjects]);
 
     // A click on a row opens its preview; the full page opens from the preview's header.
     const onRowClick = (object: ContentObjectItem) => previewObject(object.id);
