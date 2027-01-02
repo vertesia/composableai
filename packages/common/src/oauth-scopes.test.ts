@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Permission } from './access-control-values.js';
-import { getOAuthPermissionScopes, parseOAuthScope } from './oauth-scopes.js';
+import { getOAuthPermissionScopes, getRequestableOAuthPermissionScopes, parseOAuthScope } from './oauth-scopes.js';
 
 describe('getOAuthPermissionScopes', () => {
     it('allows API key metadata reads but not persistent credential administration', () => {
@@ -11,6 +11,22 @@ describe('getOAuthPermissionScopes', () => {
         expect(scopes).not.toContain(Permission.api_key_update);
         expect(scopes).not.toContain(Permission.api_key_delete);
         expect(scopes).not.toContain(Permission.api_key_secret_read);
+    });
+});
+
+describe('getRequestableOAuthPermissionScopes', () => {
+    it('adds the records scopes, which no server lists, and neither purge nor the markup permissions', () => {
+        const listed = getOAuthPermissionScopes();
+        const extra = getRequestableOAuthPermissionScopes().filter((scope) => !listed.includes(scope));
+
+        expect(extra).toEqual([
+            Permission.records_propose,
+            Permission.records_manage,
+            Permission.records_classify,
+            Permission.records_dispose,
+            Permission.records_export,
+            Permission.hold_manage,
+        ]);
     });
 });
 

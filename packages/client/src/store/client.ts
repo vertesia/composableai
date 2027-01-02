@@ -28,6 +28,7 @@ import { PendingAsksApi } from './PendingAsksApi.js';
 import { ProcessApi } from './ProcessApi.js';
 import { ProcessTestRunApi } from './ProcessTestRunApi.js';
 import { QueryApi } from './QueryApi.js';
+import { RecordsApi } from './RecordsApi.js';
 import { RenderingApi } from './RenderingApi.js';
 import { SchedulesApi } from './SchedulesApi.js';
 import { TaskApi } from './TaskApi.js';
@@ -150,6 +151,7 @@ export class ZenoClient extends VersionAwareFetchClient<ZenoClient> {
     types = new TypesApi(this);
     workflows = new WorkflowsApi(this);
     schedules = new SchedulesApi(this);
+    records = new RecordsApi(this);
     contentSources = new ContentSourcesApi(this);
     processes = new ProcessApi(this);
     processTestRuns = new ProcessTestRunApi(this);
