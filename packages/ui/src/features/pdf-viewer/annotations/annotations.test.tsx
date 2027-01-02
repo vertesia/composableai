@@ -1687,6 +1687,26 @@ describe('the annotations of a PDF', () => {
         );
     });
 
+    it('tells the host once the user sees redaction marks', () => {
+        const onMarksShown = vi.fn();
+        const redactions = { canAdd: true, onMarksShown };
+        const visibility = (isShown: boolean) => ({ isShown, onChange: vi.fn() });
+        const { annotations, show } = setupReplies({ redactions, visibility: visibility(true) });
+        expect(onMarksShown).not.toHaveBeenCalled();
+        const mark: PdfAnnotation = {
+            id: 'r1',
+            page: 1,
+            shape: { type: 'redact-area', rect: [0, 0, 9, 9] },
+            redaction: { status: 'proposed' },
+        };
+        const items = [...annotations.items, mark];
+        show({ ...annotations, items, visibility: visibility(false) });
+        expect(onMarksShown).not.toHaveBeenCalled();
+        show({ ...annotations, items, visibility: visibility(true) });
+        show({ ...annotations, items: [...items], visibility: visibility(true) });
+        expect(onMarksShown).toHaveBeenCalledOnce();
+    });
+
     it('tells what an annotation says while the mouse rests on it', async () => {
         const replies = [{ id: 'r1', text: 'Agreed' }];
         const beside: PdfAnnotation = {

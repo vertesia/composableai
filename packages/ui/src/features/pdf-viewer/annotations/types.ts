@@ -272,6 +272,8 @@ export interface PdfRedactions {
      * It is called again with the same ones until they are.
      */
     onPagesSeen?: (pages: number[]) => void;
+    /** Called once the user sees marks, and again when it is another function. Not while the annotations are hidden. */
+    onMarksShown?: () => void;
     /** Gives the user the log of the marks and of their decisions, as a file. */
     onDownloadLog?: () => Promise<unknown>;
 }

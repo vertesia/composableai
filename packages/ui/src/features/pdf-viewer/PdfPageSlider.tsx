@@ -181,6 +181,11 @@ export function PdfPageSlider({
     const layoutRef = useRef<PdfPageLayout | null>(null);
     // Only while the user looks at the marks: reading the document is not reviewing it.
     const redactions = editor.isListOpen && editor.listsRedactions ? annotations?.redactions : undefined;
+    const onMarksShown = annotations?.redactions?.onMarksShown;
+    const hasMarksShown = editor.isShown && annotations?.items.some(({ redaction }) => redaction) === true;
+    useEffect(() => {
+        if (hasMarksShown) onMarksShown?.();
+    }, [hasMarksShown, onMarksShown]);
     const onPagesShown = annotations?.onPagesShown;
     usePagesSeen(
         scrollContainerRef,
