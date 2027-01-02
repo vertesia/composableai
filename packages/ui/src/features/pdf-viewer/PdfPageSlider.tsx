@@ -181,7 +181,13 @@ export function PdfPageSlider({
     const layoutRef = useRef<PdfPageLayout | null>(null);
     // Only while the user looks at the marks: reading the document is not reviewing it.
     const redactions = editor.isListOpen && editor.listsRedactions ? annotations?.redactions : undefined;
-    usePagesSeen(scrollContainerRef, layoutRef, redactions?.pagesSeen, redactions?.onPagesSeen);
+    const onPagesShown = annotations?.onPagesShown;
+    usePagesSeen(
+        scrollContainerRef,
+        layoutRef,
+        onPagesShown ? undefined : redactions?.pagesSeen,
+        onPagesShown ?? redactions?.onPagesSeen,
+    );
     // Where the view is. Not read from the browser, which moves it by itself when the pages get shorter, and which does
     // not bring the last page to the top.
     const topRef = useRef(0);

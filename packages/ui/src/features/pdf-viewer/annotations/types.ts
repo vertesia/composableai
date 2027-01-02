@@ -326,6 +326,11 @@ export interface PdfAnnotations {
     onExport?: () => Promise<unknown>;
     /** Adds those of a file, for a document of `pageCount` pages. */
     onImport?: (file: File, pageCount: number) => Promise<PdfAnnotationImport>;
+    /**
+     * Called with the pages that were in view for a moment, again and again while they are. With it,
+     * `redactions.onPagesSeen` is not called.
+     */
+    onPagesShown?: (pages: number[]) => void;
     /** An annotation to open, as from a link: every new object opens it again. */
     opened?: { id: string };
     /** Called when the user starts and stops drawing or writing, so that the host can hold back a reload. */
