@@ -228,8 +228,10 @@ export interface PdfRedactionAssistantView {
     selected?: PdfAnnotation;
     /** What the user asked with a button of the list, to send as their message. Every new object is another message. */
     request?: { text: string };
-    /** In the title of the conversation, for its buttons (with a portal). */
+    /** Beside the name of the conversation, for its buttons (with a portal). */
     titleBar?: HTMLElement | null;
+    /** Whether the user sees it. It stays while they look at the marks, so that it can tell when the agent changed them. */
+    isShown?: boolean;
 }
 
 /** What the user can do with redaction marks. They are among the annotations of the document. */
@@ -245,8 +247,8 @@ export interface PdfRedactions {
     /** With it, the user sees the latest search for what to redact. */
     searches?: PdfRedactionSearches;
     /**
-     * Draws a conversation with an agent that works on the same marks. It fills the place that it gets, above the
-     * list, once the user opens it.
+     * Draws a conversation with an agent that works on the same marks. It fills the place that it gets, in a view of
+     * its own beside the list of the marks.
      */
     renderAssistant?: (view: PdfRedactionAssistantView) => ReactNode;
     /** Accepts or rejects marks, takes the decisions back, or proposes withdrawn ones again. */

@@ -1156,6 +1156,7 @@
     "pdf.accept": "Kabul et",
     "pdf.accepted": "Kabul edildi",
     "pdf.addComment": "Yorum ekle",
+    "pdf.agent": "Ajan",
     "pdf.annotationAdded": "Açıklama eklendi",
     "pdf.annotationChanged": "Açıklama değiştirildi",
     "pdf.annotationCount_one": "{{count}} açıklama",

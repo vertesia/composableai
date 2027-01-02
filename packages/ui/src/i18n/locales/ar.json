@@ -1232,6 +1232,7 @@
     "pdf.accept": "قبول",
     "pdf.accepted": "مقبولة",
     "pdf.addComment": "أضف تعليقًا",
+    "pdf.agent": "الوكيل",
     "pdf.annotationAdded": "تمت إضافة التعليق",
     "pdf.annotationChanged": "تم تغيير التعليق",
     "pdf.annotationCount_few": "{{count}} تعليقات",

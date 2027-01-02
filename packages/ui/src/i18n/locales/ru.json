@@ -1194,6 +1194,7 @@
     "pdf.accept": "Принять",
     "pdf.accepted": "Принято",
     "pdf.addComment": "Добавить комментарий",
+    "pdf.agent": "Агент",
     "pdf.annotationAdded": "Аннотация добавлена",
     "pdf.annotationChanged": "Аннотация изменена",
     "pdf.annotationCount_few": "{{count}} аннотации",
