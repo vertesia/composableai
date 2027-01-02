@@ -2,6 +2,7 @@ import { Button, cn } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import {
     Circle,
+    FilePen,
     Highlighter,
     List,
     type LucideIcon,
@@ -115,6 +116,7 @@ export function AnnotationToolbar({ editor, currentPage }: { editor: AnnotationE
                                     <Icon />
                                 </Button>
                             ))}
+                            {index === 0 && <DraftsButton editor={editor} tooltipPlacement="right" />}
                         </div>
                     ))}
                 </div>
@@ -140,6 +142,33 @@ export function AnnotationToolbar({ editor, currentPage }: { editor: AnnotationE
             )}
             <AnnotationStatus editor={editor} />
         </>
+    );
+}
+
+/** How the tools beside it add, and no tool itself. */
+export function DraftsButton({
+    editor: { annotations, addsDrafts, setAddsDrafts },
+    tooltipPlacement,
+}: {
+    editor: AnnotationEditor;
+    tooltipPlacement?: 'right';
+}) {
+    const { t } = useUITranslation();
+    if (!annotations?.canAdd || !annotations.onPublish) return null;
+    return (
+        <Button
+            variant={addsDrafts ? 'secondary' : 'ghost'}
+            size="xs"
+            className="shrink-0 any-pointer-coarse:h-9 any-pointer-coarse:w-10"
+            title={t('pdf.addAsDrafts')}
+            tooltipPlacement={tooltipPlacement}
+            aria-pressed={addsDrafts}
+            // The text that is selected stays selected.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setAddsDrafts(!addsDrafts)}
+        >
+            <FilePen />
+        </Button>
     );
 }
 

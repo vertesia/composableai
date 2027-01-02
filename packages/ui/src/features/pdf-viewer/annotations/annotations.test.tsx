@@ -1136,7 +1136,7 @@ describe('the annotations of a PDF', () => {
         const onPublish = vi.fn(async () => {});
         const { user, annotations, show } = setup({ onPublish, onReply: vi.fn(), onImport: vi.fn() });
         const list = await openList(user);
-        await user.click(within(list).getByRole('button', { name: 'Add as drafts' }));
+        await user.click(tool('Add as drafts'));
         expect(within(list).getByRole('button', { name: 'Import annotations. Everyone sees them' })).toBeTruthy();
         await user.click(tool('Rectangle'));
         fireEvent.click(surface(1), { clientX: 10, clientY: 10 });

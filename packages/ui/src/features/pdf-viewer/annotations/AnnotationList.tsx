@@ -1,6 +1,6 @@
 import { Button, cn, DeleteModal, errorMessage, useToast } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
-import { Check, Download, LocateFixed, Pencil, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { Check, Download, LocateFixed, Pencil, Reply, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useAcknowledgeOnRender } from '../../notifications/NotificationAcknowledgement.js';
 import { UserInfo } from '../../user/index.js';
@@ -229,17 +229,6 @@ export function AnnotationList({ editor, onShowPage, pageCount, className }: Ann
                 count={items.length}
             />
             <div className="flex flex-wrap items-start gap-1 empty:hidden">
-                {annotations?.canAdd && annotations.onPublish && (
-                    <Button
-                        variant={editor.addsDrafts ? 'secondary' : 'outline'}
-                        size="xs"
-                        className="h-auto self-start text-start whitespace-normal"
-                        aria-pressed={editor.addsDrafts}
-                        onClick={() => editor.setAddsDrafts(!editor.addsDrafts)}
-                    >
-                        {t('pdf.addAsDrafts')}
-                    </Button>
-                )}
                 {me && (mineCount > 0 || isMineOnly) && (
                     <Button
                         variant={isMineOnly ? 'secondary' : 'outline'}
@@ -545,6 +534,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                             isDisabled={editor.isUnsaved}
                             onClick={() => editor.startReply(id)}
                         >
+                            <Reply />
                             {t('pdf.reply')}
                         </Button>
                     )}
