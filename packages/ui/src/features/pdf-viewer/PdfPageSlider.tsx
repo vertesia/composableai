@@ -3,7 +3,6 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import { ChevronDown, ChevronUp, Maximize, Minus, Plus, RotateCw } from 'lucide-react';
 import {
-    type CSSProperties,
     type KeyboardEvent,
     type ReactNode,
     useCallback,
@@ -21,11 +20,14 @@ import {
     AnnotationToolbar,
     AnnotationVisibilityButton,
 } from './annotations/AnnotationToolbar.js';
+import { PictureContext } from './annotations/picture.js';
 import type { PdfAnnotations } from './annotations/types.js';
 import { useAnnotationEditor } from './annotations/useAnnotationEditor.js';
 import { usePagesSeen } from './annotations/usePagesSeen.js';
-import { PdfThumbnailList } from './PdfPageRenderer';
-import type { PdfPageLayout, PdfViewRotation } from './pageLayout';
+import { PdfThumbnailList, type PdfThumbnailListProps } from './PdfPageRenderer';
+import { type PagePicture, PicturePage } from './PicturePage';
+import { type PdfPageLayout, type PdfViewRotation, turnedAspectRatio } from './pageLayout';
+import { turnedBox } from './turnedBox';
 
 // Zoom levels as percentages (100 = fit to width)
 const ZOOM_LEVELS = [50, 75, 100, 125, 150, 200, 300];
@@ -34,8 +36,8 @@ const DEFAULT_ZOOM = 100;
 // How far the pointer may move in a click, in pixels: further, it selects text (chosen)
 const MAX_CLICK_DISTANCE = 4;
 
-interface PdfPageSliderProps {
-    /** URL to the PDF file */
+export interface PdfPageSliderProps {
+    /** URL to the PDF file, or of the picture when there is a `picture` */
     pdfUrl: string;
     /** Whether the PDF URL is still loading */
     pdfUrlLoading?: boolean;
@@ -69,6 +71,8 @@ interface PdfPageSliderProps {
     annotations?: PdfAnnotations;
     /** The language of the document, as a BCP 47 tag, for screen readers. */
     language?: string;
+    /** Shows a picture in place of a PDF: it is the only page, and all of it is in view at first. */
+    picture?: PagePicture;
 }
 
 // The widest a page is at 100%, in pixels, so that a page is readable in a wide view (chosen; pdf.js stops near 1020)
@@ -87,13 +91,15 @@ const MIN_PAGES_SIZE = '30%';
 // Width of the border around a page, in pixels (border-[2px])
 const PAGE_BORDER = 2;
 
-/** Turns a box drawn for the page as the file displays it, from the top left corner, onto the page as the user turned it. */
-const OVERLAY_TRANSFORMS: Record<PdfViewRotation, string | undefined> = {
-    0: undefined,
-    90: 'rotate(90deg) translateY(-100%)',
-    180: 'rotate(180deg) translate(-100%, -100%)',
-    270: 'rotate(270deg) translateX(-100%)',
-};
+/**
+ * The scroll position that keeps the middle of the view in place when what is shown gets another size. What is smaller
+ * than the view is in its middle, and what is larger starts after `edge`.
+ */
+function keepMiddle(position: number, view: number, before: number, after: number, edge = 0): number {
+    const spaceAround = (size: number) => Math.max(edge, (view - size) / 2);
+    const part = (position + view / 2 - spaceAround(before)) / before;
+    return part * after + spaceAround(after) - view / 2;
+}
 
 /**
  * Standalone PDF thumbnail slider component.
@@ -116,6 +122,7 @@ export function PdfPageSlider({
     renderPageOverlay,
     annotations,
     language,
+    picture,
 }: PdfPageSliderProps) {
     const { t } = useUITranslation();
     const ref = useRef<HTMLDivElement>(null);
@@ -152,6 +159,9 @@ export function PdfPageSlider({
     const [baseWidth, setBaseWidth] = useState<number | undefined>(undefined);
     const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
     const [rotation, setRotation] = useState<PdfViewRotation>(0);
+    /** Width over height of the picture, once it is loaded. */
+    const [pictureRatio, setPictureRatio] = useState<number>();
+    const isPicture = picture !== undefined;
 
     // Calculate thumbnail width based on zoom level
     const thumbnailWidth = baseWidth ? Math.round((baseWidth * zoom) / 100) : undefined;
@@ -186,12 +196,14 @@ export function PdfPageSlider({
     // padding (p-1=8 or p-2=16) + page number height (18 for compact, 24 for normal) + gap (4 or 8), and the border of the page
     const calculateItemHeight = useCallback(
         (placeholderHeight: number) => {
-            const extraHeight = compact ? 8 + 18 + 4 : 16 + 24 + 8;
+            // A picture has no number above it.
+            const labelHeight = isPicture ? 0 : compact ? 18 + 4 : 24 + 8;
+            const extraHeight = (compact ? 8 : 16) + labelHeight;
             // The layout is in `rem`: it grows with the text size of the browser. The border is not.
             const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
             return placeholderHeight + PAGE_BORDER * 2 + Math.ceil((extraHeight * rem) / 16);
         },
-        [compact],
+        [compact, isPicture],
     );
 
     // Where PdfThumbnailList places the pages: none until the PDF has loaded.
@@ -202,6 +214,7 @@ export function PdfPageSlider({
     // Where the view is. Not read from the browser, which moves it by itself when the pages get shorter, and which does
     // not bring the last page to the top.
     const topRef = useRef(0);
+    const leftRef = useRef(0);
     // The scroll position that was set last: a scroll event there does not come from the user
     const placedTopRef = useRef<number>(undefined);
     // The page that is selected, or that the user scrolled to and is reported soon
@@ -241,14 +254,31 @@ export function PdfPageSlider({
     // The list calls this once the pages have their new height, before the browser paints them. The selected page does
     // not leave the view. After a zoom, a rotation or a compact change (fullscreen), it comes to the top. A compact change
     // gives several layouts: the new padding, then the new width.
-    const viewRef = useRef({ zoom, rotation, compact, baseWidth });
+    const viewRef = useRef({ zoom, rotation, compact, baseWidth, thumbnailWidth });
     const handleLayoutChange = useCallback(
         (layout: PdfPageLayout) => {
             const before = layoutRef.current;
             const view = viewRef.current;
             layoutRef.current = layout;
-            viewRef.current = { zoom, rotation, compact, baseWidth };
+            viewRef.current = { zoom, rotation, compact, baseWidth, thumbnailWidth };
             const page = selectedPageRef.current;
+            const container = scrollContainerRef.current;
+            const isZoomOnly = view.zoom !== zoom && view.rotation === rotation && view.compact === compact;
+            // Not the top of it: what the user looks at can be anywhere on a picture. Left of a page that is wider than the
+            // view are the padding of the view (8px) and its own (4 or 8px).
+            if (isPicture && before && container && isZoomOnly && view.thumbnailWidth && thumbnailWidth) {
+                const { clientWidth, clientHeight } = container;
+                const left = keepMiddle(
+                    leftRef.current,
+                    clientWidth,
+                    view.thumbnailWidth,
+                    thumbnailWidth,
+                    compact ? 12 : 16,
+                );
+                leftRef.current = container.scrollLeft = Math.max(0, left);
+                scrollToTop(keepMiddle(topRef.current, clientHeight, before.pageHeight(1), layout.pageHeight(1)));
+                return;
+            }
             if (!before || view.zoom !== zoom || view.rotation !== rotation || view.compact !== compact) {
                 scrollToTop(layout.topOf(page));
                 return;
@@ -268,7 +298,7 @@ export function PdfPageSlider({
             const part = (point - before.topOf(pointPage)) / (before.pageHeight(pointPage) || 1);
             scrollToTop(layout.topOf(pointPage) + part * layout.pageHeight(pointPage) - (point - top));
         },
-        [zoom, rotation, compact, baseWidth, scrollToTop],
+        [zoom, rotation, compact, baseWidth, thumbnailWidth, isPicture, scrollToTop],
     );
 
     // The pages follow the width of the view at once: they are only drawn again when it settles.
@@ -279,13 +309,20 @@ export function PdfPageSlider({
         const updateWidth = () => {
             // Container width minus padding (px-2 = 8px each side) minus thumbnail padding (p-2 = 8px each side) minus border (2px each side)
             const width = container.clientWidth - 16 - 16 - 4;
-            if (width > 0) setBaseWidth(Math.min(width, MAX_FIT_WIDTH));
+            if (width <= 0) return;
+            if (!isPicture) setBaseWidth(Math.min(width, MAX_FIT_WIDTH));
+            else if (pictureRatio) {
+                // With the scrollbar that a zoom brings: the size must not depend on it.
+                const height = container.offsetHeight - calculateItemHeight(0);
+                const ratio = turnedAspectRatio({ aspectRatio: pictureRatio, rotation: 0 }, rotation);
+                if (height > 0) setBaseWidth(Math.max(1, Math.min(width, Math.floor(height * ratio))));
+            }
         };
         updateWidth();
         const resizeObserver = new ResizeObserver(updateWidth);
         resizeObserver.observe(container);
         return () => resizeObserver.disconnect();
-    }, [compact]);
+    }, [compact, isPicture, pictureRatio, rotation, calculateItemHeight]);
 
     const pressedAt = useRef({ x: 0, y: 0 });
 
@@ -333,6 +370,7 @@ export function PdfPageSlider({
         };
 
         const handleScroll = () => {
+            leftRef.current = container.scrollLeft;
             const placedTop = placedTopRef.current;
             if (!layoutRef.current) return;
             if (placedTop !== undefined && Math.abs(container.scrollTop - placedTop) < 1) return;
@@ -367,6 +405,96 @@ export function PdfPageSlider({
         }
     };
 
+    const renderPage: PdfThumbnailListProps['renderThumbnail'] = ({
+        pageNumber,
+        isSelected,
+        pageElement,
+        pageHeight,
+        geometry,
+        onSelect,
+    }) => (
+        // biome-ignore lint/a11y/useSemanticElements: a page is a group of content, not of form fields
+        <div
+            key={pageNumber}
+            role="group"
+            tabIndex={-1}
+            aria-label={picture ? picture.alt : t('pdf.pageNumber', { pageNumber })}
+            className={clsx(
+                'rounded-md w-full outline-none',
+                'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                compact ? 'p-1' : 'p-2',
+            )}
+        >
+            {/* Above the page: the keyboard reaches it where the page starts, whatever the height of the page */}
+            {!isPicture && (
+                <Center
+                    className={clsx(
+                        isSelected ? 'text-foreground font-semibold' : 'text-muted',
+                        compact ? 'text-xs pb-0.5' : 'text-sm pb-1',
+                    )}
+                >
+                    <Button
+                        variant="unstyled"
+                        size="none"
+                        aria-current={isSelected ? 'page' : undefined}
+                        aria-label={t('pdf.pageNumber', { pageNumber })}
+                        className="min-w-6 text-inherit [font-size:inherit] [font-weight:inherit]"
+                        onClick={(event) => {
+                            onSelect();
+                            // The page comes to the top, also when it is the current one.
+                            scrollToPage(pageNumber);
+                            event.currentTarget.closest<HTMLElement>('[role="group"]')?.focus();
+                        }}
+                    >
+                        {pageNumber}
+                    </Button>
+                </Center>
+            )}
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: a shortcut for the mouse, the button with the page number does the same */}
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
+            <div
+                className={clsx('relative mx-auto w-fit border-[2px] border-transparent')}
+                onPointerDown={(event) => {
+                    pressedAt.current = { x: event.clientX, y: event.clientY };
+                }}
+                onClick={(event) => {
+                    // The end of a selection of text is a click too.
+                    const { x, y } = pressedAt.current;
+                    const distance = Math.hypot(event.clientX - x, event.clientY - y);
+                    if (distance > MAX_CLICK_DISTANCE) return;
+                    // The page is in view: it stays there, for a second click that selects a word.
+                    prevPageRef.current = pageNumber;
+                    cancelReport();
+                    selectedPageRef.current = pageNumber;
+                    topRef.current = scrollContainerRef.current?.scrollTop ?? 0;
+                    onSelect();
+                    editor.clickPage(pageNumber, event.clientX, event.clientY, event.detail);
+                }}
+            >
+                <div lang={language} className="shadow-md ring-1 ring-border">
+                    {pageElement}
+                </div>
+                {thumbnailWidth !== undefined && (
+                    <div
+                        className="pointer-events-none absolute inset-0 overflow-hidden"
+                        style={turnedBox(rotation, thumbnailWidth, pageHeight)}
+                    >
+                        {renderPageOverlay?.(pageNumber, rotation % 180 === 0 ? thumbnailWidth : pageHeight)}
+                    </div>
+                )}
+                {annotations && editor.isShown && geometry && thumbnailWidth !== undefined && (
+                    <AnnotationLayer
+                        editor={editor}
+                        pageNumber={pageNumber}
+                        geometry={geometry}
+                        rotation={rotation}
+                        pageWidth={thumbnailWidth}
+                    />
+                )}
+            </div>
+        </div>
+    );
+
     const header = (
         <div
             className={clsx(
@@ -384,6 +512,7 @@ export function PdfPageSlider({
                         onFitToView={fitToView}
                         canZoomIn={zoom < ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
                         canZoomOut={zoom > ZOOM_LEVELS[0]}
+                        fitTitle={isPicture ? t('pdf.fitToView') : t('pdf.fitToWidth')}
                     />
                     <Button variant="ghost" size="xs" onClick={rotate} title={t('pdf.rotate')}>
                         <RotateCw />
@@ -396,13 +525,17 @@ export function PdfPageSlider({
                     )}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-0.5">
-                    <Button variant="ghost" size="xs" onClick={goPrev} title={t('pdf.previousPage')}>
-                        <ChevronUp />
-                    </Button>
-                    <Button variant="ghost" size="xs" onClick={goNext} title={t('pdf.nextPage')}>
-                        <ChevronDown />
-                    </Button>
-                    <PageNavigator currentPage={currentPage} totalPages={pageCount} onChange={onChange} />
+                    {!isPicture && (
+                        <>
+                            <Button variant="ghost" size="xs" onClick={goPrev} title={t('pdf.previousPage')}>
+                                <ChevronUp />
+                            </Button>
+                            <Button variant="ghost" size="xs" onClick={goNext} title={t('pdf.nextPage')}>
+                                <ChevronDown />
+                            </Button>
+                            <PageNavigator currentPage={currentPage} totalPages={pageCount} onChange={onChange} />
+                        </>
+                    )}
                     {annotations?.visibility && <AnnotationVisibilityButton editor={editor} />}
                     {annotations && editor.isShown && <AnnotationListButton editor={editor} />}
                 </div>
@@ -412,184 +545,99 @@ export function PdfPageSlider({
     );
 
     return (
-        <div
-            ref={ref}
-            className={clsx('flex flex-col items-stretch', headerContainer && 'border-t border-border', className)}
-        >
-            {headerContainer === undefined ? header : headerContainer && createPortal(header, headerContainer)}
-            <div ref={bodyRef} className="min-h-0 flex-1">
-                <ResizablePanelGroup
-                    direction={isWide ? 'horizontal' : 'vertical'}
-                    disabled={!editor.isListOpen}
-                    className={clsx(
-                        // The list, which is first, is shown after the handle, and the pages before both.
-                        '[&>:not(:last-child)]:order-1 [&>:first-child:not(:last-child)]:order-2',
-                        // Closed, the list keeps what is being written in it and the agent, and the pages take its place.
-                        // Important: the library gives both panels a style of their own.
-                        !editor.isListOpen &&
-                            '[&>[data-panel]:not(:last-child)]:hidden! [&>[data-panel]:last-child]:grow!',
-                    )}
-                >
-                    {/* Before the pages for the keyboard: more of them are drawn as the focus goes down */}
-                    {annotations && (editor.isListOpen || editor.isWriting || editor.hasAssistant) && (
-                        <ResizablePanel
-                            id={`${id}-list-${isWide ? 'beside' : 'below'}`}
-                            className="flex"
-                            defaultSize={isWide ? LIST_WIDTH : LIST_HEIGHT}
-                            minSize={isWide ? MIN_LIST_WIDTH : MIN_LIST_HEIGHT}
-                            groupResizeBehavior="preserve-pixel-size"
-                        >
-                            <AnnotationPanel
-                                editor={editor}
-                                onShowPage={showPage}
-                                currentPage={currentPage}
-                                pageCount={read?.pdfUrl === pdfUrl ? read.pageCount : undefined}
-                            />
-                        </ResizablePanel>
-                    )}
-                    {annotations && editor.isListOpen && <ResizableHandle className="bg-border" />}
-                    <ResizablePanel
-                        id={`${id}-pages`}
-                        className="relative grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]"
-                        minSize={MIN_PAGES_SIZE}
-                    >
-                        {annotations && editor.isShown && (
-                            <AnnotationToolbar editor={editor} currentPage={currentPage} />
+        <PictureContext.Provider value={isPicture}>
+            <div
+                ref={ref}
+                className={clsx('flex flex-col items-stretch', headerContainer && 'border-t border-border', className)}
+            >
+                {headerContainer === undefined ? header : headerContainer && createPortal(header, headerContainer)}
+                <div ref={bodyRef} className="min-h-0 flex-1">
+                    <ResizablePanelGroup
+                        direction={isWide ? 'horizontal' : 'vertical'}
+                        disabled={!editor.isListOpen}
+                        className={clsx(
+                            // The list, which is first, is shown after the handle, and the pages before both.
+                            '[&>:not(:last-child)]:order-1 [&>:first-child:not(:last-child)]:order-2',
+                            // Closed, the list keeps what is being written in it and the agent, and the pages take its place.
+                            // Important: the library gives both panels a style of their own.
+                            !editor.isListOpen &&
+                                '[&>[data-panel]:not(:last-child)]:hidden! [&>[data-panel]:last-child]:grow!',
                         )}
-                        <div
-                            ref={scrollContainerRef}
-                            className={clsx(
-                                'col-start-2 row-start-1 flex flex-col items-center-safe overflow-y-auto bg-muted px-2 [overflow-anchor:none]',
-                                // The width of the pages must not depend on whether they need a scrollbar.
-                                '[scrollbar-gutter:stable]',
-                                compact ? 'gap-1' : 'gap-2',
-                            )}
+                    >
+                        {/* Before the pages for the keyboard: more of them are drawn as the focus goes down */}
+                        {annotations && (editor.isListOpen || editor.isWriting || editor.hasAssistant) && (
+                            <ResizablePanel
+                                id={`${id}-list-${isWide ? 'beside' : 'below'}`}
+                                className="flex"
+                                defaultSize={isWide ? LIST_WIDTH : LIST_HEIGHT}
+                                minSize={isWide ? MIN_LIST_WIDTH : MIN_LIST_HEIGHT}
+                                groupResizeBehavior="preserve-pixel-size"
+                            >
+                                <AnnotationPanel
+                                    editor={editor}
+                                    onShowPage={showPage}
+                                    currentPage={currentPage}
+                                    pageCount={read?.pdfUrl === pdfUrl ? read.pageCount : undefined}
+                                />
+                            </ResizablePanel>
+                        )}
+                        {annotations && editor.isListOpen && <ResizableHandle className="bg-border" />}
+                        <ResizablePanel
+                            id={`${id}-pages`}
+                            className="relative grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]"
+                            minSize={MIN_PAGES_SIZE}
                         >
-                            <PdfThumbnailList
-                                pdfUrl={pdfUrl}
-                                urlLoading={pdfUrlLoading}
-                                pageCount={pageCount}
-                                currentPage={currentPage}
-                                thumbnailWidth={thumbnailWidth}
-                                onPageSelect={onChange}
-                                onPageCountChange={handlePageCount}
-                                onLoadError={onLoadError}
-                                scrollContainerRef={scrollContainerRef}
-                                onLayoutChange={handleLayoutChange}
-                                calculateItemHeight={calculateItemHeight}
-                                rotation={rotation}
-                                renderThumbnail={({
-                                    pageNumber,
-                                    isSelected,
-                                    pageElement,
-                                    pageHeight,
-                                    geometry,
-                                    onSelect,
-                                }) => (
-                                    // biome-ignore lint/a11y/useSemanticElements: a page is a group of content, not of form fields
-                                    <div
-                                        key={pageNumber}
-                                        role="group"
-                                        tabIndex={-1}
-                                        aria-label={t('pdf.pageNumber', { pageNumber })}
-                                        className={clsx(
-                                            'rounded-md w-full outline-none',
-                                            'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                                            compact ? 'p-1' : 'p-2',
-                                        )}
-                                    >
-                                        {/* Above the page: the keyboard reaches it where the page starts, whatever the height of the page */}
-                                        <Center
-                                            className={clsx(
-                                                isSelected ? 'text-foreground font-semibold' : 'text-muted',
-                                                compact ? 'text-xs pb-0.5' : 'text-sm pb-1',
-                                            )}
-                                        >
-                                            <Button
-                                                variant="unstyled"
-                                                size="none"
-                                                aria-current={isSelected ? 'page' : undefined}
-                                                aria-label={t('pdf.pageNumber', { pageNumber })}
-                                                className="min-w-6 text-inherit [font-size:inherit] [font-weight:inherit]"
-                                                onClick={(event) => {
-                                                    onSelect();
-                                                    // The page comes to the top, also when it is the current one.
-                                                    scrollToPage(pageNumber);
-                                                    event.currentTarget.closest<HTMLElement>('[role="group"]')?.focus();
-                                                }}
-                                            >
-                                                {pageNumber}
-                                            </Button>
-                                        </Center>
-                                        {/* biome-ignore lint/a11y/noStaticElementInteractions: a shortcut for the mouse, the button with the page number does the same */}
-                                        {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
-                                        <div
-                                            className={clsx('relative mx-auto w-fit border-[2px] border-transparent')}
-                                            onPointerDown={(event) => {
-                                                pressedAt.current = { x: event.clientX, y: event.clientY };
-                                            }}
-                                            onClick={(event) => {
-                                                // The end of a selection of text is a click too.
-                                                const { x, y } = pressedAt.current;
-                                                const distance = Math.hypot(event.clientX - x, event.clientY - y);
-                                                if (distance > MAX_CLICK_DISTANCE) return;
-                                                // The page is in view: it stays there, for a second click that selects a word.
-                                                prevPageRef.current = pageNumber;
-                                                cancelReport();
-                                                selectedPageRef.current = pageNumber;
-                                                topRef.current = scrollContainerRef.current?.scrollTop ?? 0;
-                                                onSelect();
-                                                editor.clickPage(
-                                                    pageNumber,
-                                                    event.clientX,
-                                                    event.clientY,
-                                                    event.detail,
-                                                );
-                                            }}
-                                        >
-                                            <div lang={language} className="shadow-md ring-1 ring-border">
-                                                {pageElement}
-                                            </div>
-                                            {thumbnailWidth !== undefined && (
-                                                <div
-                                                    className="pointer-events-none absolute inset-0 overflow-hidden"
-                                                    style={overlayStyle(rotation, thumbnailWidth, pageHeight)}
-                                                >
-                                                    {renderPageOverlay?.(
-                                                        pageNumber,
-                                                        rotation % 180 === 0 ? thumbnailWidth : pageHeight,
-                                                    )}
-                                                </div>
-                                            )}
-                                            {annotations &&
-                                                editor.isShown &&
-                                                geometry &&
-                                                thumbnailWidth !== undefined && (
-                                                    <AnnotationLayer
-                                                        editor={editor}
-                                                        pageNumber={pageNumber}
-                                                        geometry={geometry}
-                                                        rotation={rotation}
-                                                        pageWidth={thumbnailWidth}
-                                                    />
-                                                )}
-                                        </div>
-                                    </div>
+                            {annotations && editor.isShown && (
+                                <AnnotationToolbar editor={editor} currentPage={currentPage} />
+                            )}
+                            <div
+                                ref={scrollContainerRef}
+                                className={clsx(
+                                    'col-start-2 row-start-1 flex flex-col items-center-safe overflow-y-auto bg-muted px-2 [overflow-anchor:none]',
+                                    // The width of the pages must not depend on whether they need a scrollbar.
+                                    '[scrollbar-gutter:stable]',
+                                    compact ? 'gap-1' : 'gap-2',
+                                    isPicture && 'justify-center-safe',
                                 )}
-                            />
-                        </div>
-                    </ResizablePanel>
-                </ResizablePanelGroup>
+                            >
+                                {picture ? (
+                                    <PicturePage
+                                        url={pdfUrl}
+                                        picture={picture}
+                                        width={thumbnailWidth}
+                                        isZoomed={zoom > DEFAULT_ZOOM}
+                                        onAspectRatioChange={setPictureRatio}
+                                        onPageCountChange={handlePageCount}
+                                        onLoadError={onLoadError}
+                                        onLayoutChange={handleLayoutChange}
+                                        calculateItemHeight={calculateItemHeight}
+                                        rotation={rotation}
+                                        renderPage={renderPage}
+                                    />
+                                ) : (
+                                    <PdfThumbnailList
+                                        pdfUrl={pdfUrl}
+                                        urlLoading={pdfUrlLoading}
+                                        pageCount={pageCount}
+                                        currentPage={currentPage}
+                                        thumbnailWidth={thumbnailWidth}
+                                        onPageSelect={onChange}
+                                        onPageCountChange={handlePageCount}
+                                        onLoadError={onLoadError}
+                                        scrollContainerRef={scrollContainerRef}
+                                        onLayoutChange={handleLayoutChange}
+                                        calculateItemHeight={calculateItemHeight}
+                                        rotation={rotation}
+                                        renderThumbnail={renderPage}
+                                    />
+                                )}
+                            </div>
+                        </ResizablePanel>
+                    </ResizablePanelGroup>
+                </div>
             </div>
-        </div>
+        </PictureContext.Provider>
     );
-}
-
-/** The box of an overlay: the page as the file displays it, turned like the page, which is drawn `width` by `height`. */
-function overlayStyle(rotation: PdfViewRotation, width: number, height: number): CSSProperties | undefined {
-    if (rotation === 0) return undefined;
-    const box = rotation === 180 ? { width, height } : { width: height, height: width };
-    return { ...box, inset: '0 auto auto 0', transformOrigin: '0 0', transform: OVERLAY_TRANSFORMS[rotation] };
 }
 
 interface PageNavigatorProps {
@@ -658,8 +706,9 @@ interface ZoomControlsProps {
     onFitToView: () => void;
     canZoomIn: boolean;
     canZoomOut: boolean;
+    fitTitle: string;
 }
-function ZoomControls({ zoom, onZoomIn, onZoomOut, onFitToView, canZoomIn, canZoomOut }: ZoomControlsProps) {
+function ZoomControls({ zoom, onZoomIn, onZoomOut, onFitToView, canZoomIn, canZoomOut, fitTitle }: ZoomControlsProps) {
     const { t } = useUITranslation();
     return (
         <div className="flex items-center gap-x-0.5">
@@ -674,7 +723,7 @@ function ZoomControls({ zoom, onZoomIn, onZoomOut, onFitToView, canZoomIn, canZo
                 variant="ghost"
                 size="xs"
                 onClick={onFitToView}
-                title={t('pdf.fitToWidth')}
+                title={fitTitle}
                 className={zoom === DEFAULT_ZOOM ? 'text-muted/40' : undefined}
             >
                 <Maximize />

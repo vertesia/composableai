@@ -1653,7 +1653,7 @@ describe('the annotations of a PDF', () => {
         const isThere = () => [drawn() > 0, screen.queryByRole('button', { name: 'Rectangle' }) !== null];
         expect(isThere()).toEqual([false, false]);
         expect(screen.queryByRole('button', { name: '4 annotations' })).toBeNull();
-        await user.click(screen.getByRole('button', { name: 'Show annotations (4)', pressed: false }));
+        await user.click(screen.getByRole('button', { name: 'Show annotations: 4', pressed: false }));
         expect(hidden.onChange).toHaveBeenCalledExactlyOnceWith(true);
 
         const shown = visibility(true);

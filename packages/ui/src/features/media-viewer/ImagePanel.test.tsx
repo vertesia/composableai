@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ContentObject } from '@vertesia/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PdfAnnotations } from '../pdf-viewer/annotations/types.js';
+import type { PdfPageSliderProps } from '../pdf-viewer/PdfPageSlider.js';
 import { ImagePanel } from './ImagePanel.js';
 
 const { download, downloadFile, rendition } = vi.hoisted(() => ({
@@ -11,6 +13,14 @@ const { download, downloadFile, rendition } = vi.hoisted(() => ({
 const client = { files: { getDownloadUrl: download, downloadFile }, objects: { getRendition: rendition } };
 vi.mock('@vertesia/ui/session', () => ({ useUserSession: () => ({ client }) }));
 vi.mock('@vertesia/ui/i18n', () => ({ useUITranslation: () => ({ t: (key: string) => key }) }));
+
+const viewer = vi.hoisted(() => ({ props: undefined as unknown }));
+vi.mock('../pdf-viewer/FullscreenPageSlider.js', () => ({
+    FullscreenPageSlider: (props: unknown) => {
+        viewer.props = props;
+        return <div data-testid="viewer" />;
+    },
+}));
 
 beforeEach(() => {
     download.mockResolvedValue({ url: 'https://example.com/image.png' });
@@ -77,6 +87,32 @@ describe('image preview lifecycle', () => {
             Reflect.deleteProperty(client.files, 'isAuthenticatedDownloadUrl');
             Reflect.deleteProperty(client.files, 'fetchDownloadUrl');
         }
+    });
+
+    it('shows an image with its annotations in the viewer, with its original for a zoom', async () => {
+        rendition.mockResolvedValue({ status: 'found', renditions: ['https://example.com/preview.jpg'] });
+        const object = {
+            id: 'image',
+            name: 'Roof',
+            content: { source: 'gs://bucket/image.png', type: 'image/png' },
+        } as ContentObject;
+        const annotations = {} as PdfAnnotations;
+        render(<ImagePanel object={object} annotations={annotations} />);
+        await screen.findByTestId('viewer');
+        const { pdfUrl, picture, ...props } = viewer.props as PdfPageSliderProps;
+        expect(pdfUrl).toBe('https://example.com/preview.jpg');
+        expect(props.annotations).toBe(annotations);
+        expect(picture?.alt).toBe('Roof');
+        expect(download).not.toHaveBeenCalled();
+        await expect(picture?.getOriginal?.()).resolves.toBe('https://example.com/image.png');
+    });
+
+    it('has no original for an image that the browser cannot show', async () => {
+        rendition.mockResolvedValue({ status: 'found', renditions: ['https://example.com/preview.jpg'] });
+        const object = { id: 'image', content: { source: 'gs://bucket/image.tiff', type: 'image/tiff' } };
+        render(<ImagePanel object={object as ContentObject} annotations={{} as PdfAnnotations} />);
+        await screen.findByTestId('viewer');
+        expect((viewer.props as PdfPageSliderProps).picture?.getOriginal).toBeUndefined();
     });
 
     it('updates direct URLs when the image changes', () => {

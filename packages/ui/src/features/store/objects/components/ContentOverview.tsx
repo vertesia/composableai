@@ -244,7 +244,7 @@ interface ContentOverviewProps {
      * action that saves the result as a new version or in place.
      */
     svgEditor?: SvgEditorComponent;
-    /** The annotations of the file of `object`, from the host application, drawn on it when it is a PDF. */
+    /** The annotations of the file of `object`, from the host application, drawn on it when it is a PDF or an image. */
     pdfAnnotations?: PdfAnnotations;
     /**
      * What the host application shows in place of the file, for a reader who may see the document but not have its
@@ -669,7 +669,6 @@ function DataPanelContent({
         ?.dimensions;
     const mediaAspectRatio =
         dimensions?.width && dimensions.height ? `${dimensions.width} / ${dimensions.height}` : '16 / 9';
-    const isMediaSized = isImage || isVideo;
     const isAudio = object?.metadata?.type === ContentNature.Audio && !renderFile;
     const isPdf = object?.content?.type === 'application/pdf';
     const isPreviewableAsPdfDoc = object?.content?.type ? isPreviewableAsPdf(object.content.type) : false;
@@ -755,11 +754,12 @@ function DataPanelContent({
         }
     }, [focusedLocation, hasTranscript, isPdf, isShownAsOfficePdf, hasPdfRendition]);
 
-    // An annotation is on the PDF, also when the page opens on the text.
+    // An annotation is on the file, also when the page opens on the text.
     const openedAnnotation = pdfAnnotations?.opened;
     useEffect(() => {
         if (openedAnnotation && isPdf) setCurrentPanel(PanelView.Pdf);
-    }, [openedAnnotation, isPdf]);
+        else if (openedAnnotation && isImage) setCurrentPanel(PanelView.Image);
+    }, [openedAnnotation, isPdf, isImage]);
 
     // Text editing state
     const [isEditing, setIsEditing] = useState(false);
@@ -875,10 +875,19 @@ function DataPanelContent({
     const showFilePlace = isFileView && !showProcessingPanel;
 
     const textContainerRef = useRef<HTMLDivElement | null>(null);
-    // The controls of the PDF are in the row of the views: the pages get the room of a second one.
-    const [pdfHeader, setPdfHeader] = useState<HTMLDivElement | null>(null);
+    // The controls of a viewer are in the row of the views: its pages get the room of a second one.
+    const [viewerHeader, setViewerHeader] = useState<HTMLDivElement | null>(null);
     /** The document opens as it is: the user asks for the annotations, or follows a link to one. */
     const [showsAnnotations, setShowsAnnotations] = useState(false);
+    const viewerAnnotations = pdfAnnotations && {
+        ...pdfAnnotations,
+        onEditingChange: handleAnnotatingChange,
+        visibility: { isShown: showsAnnotations, onChange: setShowsAnnotations },
+    };
+    const showsImageViewer =
+        currentPanel === PanelView.Image && pdfAnnotations !== undefined && !crossProject && !renderFile;
+    // With its tools and its list, an image takes the room that a PDF does.
+    const isMediaSized = (isImage || isVideo) && !showsImageViewer;
 
     return (
         // A light grey surface around the views; the text itself sits on white.
@@ -970,7 +979,10 @@ function DataPanelContent({
                         </div>
                     )}
                 </div>
-                <div ref={setPdfHeader} className={showPdfPreviewPanel ? 'flex flex-auto' : 'hidden'} />
+                <div
+                    ref={setViewerHeader}
+                    className={showPdfPreviewPanel || showsImageViewer ? 'flex flex-auto' : 'hidden'}
+                />
                 {currentPanel === PanelView.Text && !showProcessingPanel && !isEditing && (
                     <TextActions
                         object={object}
@@ -1028,7 +1040,12 @@ function DataPanelContent({
                         {crossProject ? (
                             <CrossProjectImagePanel key={object.id} object={object} resolveUrl={resolveUrl} />
                         ) : (
-                            <ImagePanel object={object} className="size-full object-contain" />
+                            <ImagePanel
+                                object={object}
+                                className="size-full object-contain"
+                                annotations={viewerAnnotations}
+                                headerContainer={viewerHeader}
+                            />
                         )}
                     </div>
                 )}
@@ -1062,14 +1079,8 @@ function DataPanelContent({
                             object={object}
                             resolveUrl={resolveUrl}
                             goTo={focusedPdfPage}
-                            headerContainer={pdfHeader}
-                            annotations={
-                                pdfAnnotations && {
-                                    ...pdfAnnotations,
-                                    onEditingChange: handleAnnotatingChange,
-                                    visibility: { isShown: showsAnnotations, onChange: setShowsAnnotations },
-                                }
-                            }
+                            headerContainer={viewerHeader}
+                            annotations={viewerAnnotations}
                         />
                     </div>
                 )}
@@ -1083,7 +1094,7 @@ function DataPanelContent({
                             officePdfConverting={officePdfConverting}
                             officePdfError={officePdfError}
                             goTo={focusedPdfPage}
-                            headerContainer={pdfHeader}
+                            headerContainer={viewerHeader}
                         />
                     </div>
                 )}
