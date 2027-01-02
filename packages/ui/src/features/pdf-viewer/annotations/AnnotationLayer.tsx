@@ -418,13 +418,18 @@ const HANDLE_TARGET = 12;
 const CURSORS = { nwse: 'cursor-nwse-resize', nesw: 'cursor-nesw-resize' };
 
 /**
- * Keeps the page still while a finger drags a line of a drawing. A browser can ignore `touch-action` there, and would
- * scroll instead. React only adds listeners that cannot prevent it.
+ * Keeps the page still while one finger moves on an element. Two scroll or zoom, and the browser then cancels what the
+ * first one started. `touch-action` cannot say this: Safari gives no scroll to two fingers without one for one finger,
+ * and Chrome does not apply it to the line of a drawing. React only adds listeners that cannot prevent a scroll.
  */
-function keepScrollStill(element: SVGSVGElement) {
-    const prevent = (event: TouchEvent) => event.cancelable && event.preventDefault();
-    element.addEventListener('touchmove', prevent, { passive: false });
-    return () => element.removeEventListener('touchmove', prevent);
+function keepStillForOneFinger(element: Element | null) {
+    if (!element) return;
+    const prevent = (event: TouchEvent) => {
+        if (event.touches.length === 1 && event.cancelable) event.preventDefault();
+    };
+    const listener = prevent as EventListener;
+    element.addEventListener('touchmove', listener, { passive: false });
+    return () => element.removeEventListener('touchmove', listener);
 }
 
 /** The outline of the selected annotation, and what the pointer drags to move or resize it. */
@@ -521,7 +526,7 @@ function Selection({ editor, annotation, turned, unit, controlsHeight, layerRef,
     const mover = {
         ...handlers(),
         'data-drag': 'move',
-        className: 'cursor-move touch-none',
+        className: 'cursor-move',
         fill: 'transparent',
         stroke: 'transparent',
         strokeWidth: BORDER_TARGET * unit,
@@ -532,7 +537,7 @@ function Selection({ editor, annotation, turned, unit, controlsHeight, layerRef,
     };
     return (
         <svg
-            ref={keepScrollStill}
+            ref={keepStillForOneFinger}
             aria-hidden="true"
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="none"
@@ -612,6 +617,7 @@ function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, 
     const surfaceRef = useRef<HTMLDivElement>(null);
     const crosshairRef = useRef<SVGCircleElement>(null);
     const helpId = useId();
+    useEffect(() => keepStillForOneFinger(surfaceRef.current), []);
     /** Where the keyboard is. */
     const [crosshair, setCrosshair] = useState<PdfPoint>();
     const [pointer, setPointer] = useState<PdfPoint>();
@@ -734,10 +740,9 @@ function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, 
             aria-describedby={helpId}
             className={
                 isCovering
-                    ? 'pointer-events-auto absolute inset-0 cursor-crosshair touch-pinch-zoom outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+                    ? 'pointer-events-auto absolute inset-0 cursor-crosshair touch-manipulation outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
                     : 'absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
             }
-            // One finger draws, and two move the page or zoom it: the browser then cancels what the first one started.
             // Its focus ring is on the page too.
             style={{ '--tw-ring-color': PAGE_INK } as CSSProperties}
             onKeyDown={onKeyDown}

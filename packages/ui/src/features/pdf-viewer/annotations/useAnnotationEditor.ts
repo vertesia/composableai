@@ -491,6 +491,11 @@ export function useAnnotationEditor(
         document.getSelection()?.removeAllRanges();
         return true;
     };
+    /** Marks the text that the user selected with a finger, for which the browser sends no event of a mouse. */
+    const markSelected = () => {
+        const range = selectedRange();
+        if (range && isMarkTool(tool)) mark(tool, range);
+    };
 
     const twoPointTool = twoPointToolOf(tool, moving !== undefined);
     const movedShape = moving?.shape;
@@ -848,9 +853,7 @@ export function useAnnotationEditor(
         stop,
         /** Ends the use of a tool, for the user. */
         finish() {
-            // Text selected with a finger, for which the browser sends no event of a mouse.
-            const range = selectedRange();
-            if (range && isMarkTool(tool)) mark(tool, range);
+            markSelected();
             finish();
         },
         change,
@@ -873,6 +876,7 @@ export function useAnnotationEditor(
             }
             const range = selectedRange();
             if (range && isMarkTool(next) && mark(next, range)) return;
+            markSelected();
             if (tool === next && !moving) finish();
             else start(next);
         },
