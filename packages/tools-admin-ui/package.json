@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/tools-admin-ui",
-    "version": "1.8.0-dev",
+    "version": "1.8.0-dev.20270102.023657Z",
     "description": "Shared admin UI for Vertesia tool servers",
     "type": "module",
     "license": "Apache-2.0",
@@ -56,10 +56,10 @@
         "ui",
         "react"
     ],
-    "gitHead": "633363d64293cb0ed55c87e9e0dee8c282158d01",
+    "gitHead": "08081b49c98f3072174059e5e826a233b9987d62",
     "releaseIdentity": {
-        "source_sha": "633363d64293cb0ed55c87e9e0dee8c282158d01",
-        "dependency_sha": "e7693308271a1b9b327c374215f3b90ba9a092eb",
-        "lock_sha256": "fbd9e8bc5cd567fe10397180c9894ef8e438221448f9956cae87a82e57d88710"
+        "source_sha": "08081b49c98f3072174059e5e826a233b9987d62",
+        "dependency_sha": "9f5af9c733bf11c46a76b4e32de940328d0eea9f",
+        "lock_sha256": "650c8db7af0ed11134b11fac6724c86a91b9744bf449f03d8c089eedb98d424e"
     }
 }
