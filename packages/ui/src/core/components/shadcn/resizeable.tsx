@@ -14,7 +14,13 @@ type ResizablePanelGroupProps = Omit<React.ComponentProps<typeof ResizablePrimit
     orientation?: 'horizontal' | 'vertical';
 };
 
-function ResizablePanelGroup({ className, direction = 'horizontal', orientation, ...props }: ResizablePanelGroupProps) {
+function ResizablePanelGroup({
+    className,
+    direction = 'horizontal',
+    orientation,
+    disabled,
+    ...props
+}: ResizablePanelGroupProps) {
     const resolvedOrientation = orientation ?? direction;
 
     return (
@@ -25,11 +31,15 @@ function ResizablePanelGroup({ className, direction = 'horizontal', orientation,
             className={cn(
                 'flex h-full w-full data-[panel-group-direction=vertical]:flex-col',
                 // The library allows one direction of scroll to a finger here, which also stops the zoom with two.
-                resolvedOrientation === 'horizontal'
-                    ? '[touch-action:pan-y_pinch-zoom]! [&>[data-panel]>div]:[touch-action:pan-y_pinch-zoom]!'
-                    : '[touch-action:pan-x_pinch-zoom]! [&>[data-panel]>div]:[touch-action:pan-x_pinch-zoom]!',
+                // Disabled, there is nothing to drag: a finger scrolls both ways.
+                disabled
+                    ? '[touch-action:auto]! [&>[data-panel]>div]:[touch-action:auto]!'
+                    : resolvedOrientation === 'horizontal'
+                      ? '[touch-action:pan-y_pinch-zoom]! [&>[data-panel]>div]:[touch-action:pan-y_pinch-zoom]!'
+                      : '[touch-action:pan-x_pinch-zoom]! [&>[data-panel]>div]:[touch-action:pan-x_pinch-zoom]!',
                 className,
             )}
+            disabled={disabled}
             {...props}
         />
     );

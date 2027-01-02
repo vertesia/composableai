@@ -5,15 +5,19 @@ import {
     ContentNature,
     type ContentObject,
 } from '@vertesia/common';
-import { Spinner } from '@vertesia/ui/core';
+import { cn, Spinner } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
-import { useEffect, useState } from 'react';
+import { Audio } from '@videojs/react/audio';
+import { useEffect, useRef, useState } from 'react';
 import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
-import { formatDuration, WEB_SUPPORTED_AUDIO_FORMATS } from './formats.js';
+import { AnnotatedMedia, type MediaAnnotationProps } from './AnnotatedMedia.js';
+import { downloadMedia } from './downloadMedia.js';
+import { WEB_SUPPORTED_AUDIO_FORMATS } from './formats.js';
+import { PlayerFrame } from './PlayerFrame.js';
 import { useStableMediaObject } from './useStableMediaObject.js';
 
-interface AudioPanelProps {
+interface AudioPanelProps extends MediaAnnotationProps {
     /** Direct signed URL — used as-is, no resolution. */
     url?: string;
     /** Storage path; resolved via `client.files.getDownloadUrl`. */
@@ -77,9 +81,18 @@ export function pcm16LeToWav(pcm: ArrayBuffer, format: PcmFormat): Blob {
 
 /**
  * Renders an audio player from a direct URL, a storage source path, or a Vertesia ContentObject.
- * Resolution priority: `url` > `source` > `object`. Duration is shown only in object mode.
+ * Resolution priority: `url` > `source` > `object`.
  */
-export function AudioPanel({ url, source, object: givenObject, audio, className }: AudioPanelProps) {
+export function AudioPanel({
+    url,
+    source,
+    object: givenObject,
+    audio,
+    className,
+    annotations,
+    headerContainer,
+}: AudioPanelProps) {
+    const playerRef = useRef<HTMLAudioElement>(null);
     // Not reloaded when the page reloads the same object (after an edit).
     const object = useStableMediaObject(givenObject);
     const { t } = useUITranslation();
@@ -95,11 +108,15 @@ export function AudioPanel({ url, source, object: givenObject, audio, className 
     const showsObjectFallbackEmpty =
         !!object && object.metadata?.type === ContentNature.Audio && !audioRendition && !isOriginalWebSupported;
 
+    const file = url ?? source ?? `${object?.id}:${object?.content?.source}:${object?.content?.etag}`;
+    const shownFile = useRef<string>(undefined);
     useEffect(() => {
         let generatedUrl: string | undefined;
         const controller = new AbortController();
         const { signal } = controller;
-        setAudioUrl(undefined);
+        // A copy of the same file that is made meanwhile replaces it in the player: a comment that is being written stays.
+        if (shownFile.current !== file || audio) setAudioUrl(undefined);
+        shownFile.current = file;
 
         const setPlayableUrl = async (downloadUrl: string) => {
             signal.throwIfAborted();
@@ -165,7 +182,7 @@ export function AudioPanel({ url, source, object: givenObject, audio, className 
                 URL.revokeObjectURL(generatedUrl);
             }
         };
-    }, [url, source, object, audio, audioRendition, isOriginalWebSupported, client, browserFileUrl]);
+    }, [file, url, source, object, audio, audioRendition, isOriginalWebSupported, client, browserFileUrl]);
 
     if (showsObjectFallbackEmpty) {
         return (
@@ -178,7 +195,7 @@ export function AudioPanel({ url, source, object: givenObject, audio, className 
         );
     }
 
-    if (isLoading) {
+    if (isLoading && !audioUrl) {
         return (
             <div className={`flex justify-center items-center h-[200px] ${className ?? ''}`.trim()}>
                 <Spinner size="md" />
@@ -194,17 +211,35 @@ export function AudioPanel({ url, source, object: givenObject, audio, className 
         );
     }
 
+    const isAnnotated = annotations !== undefined || headerContainer !== undefined;
+    const player = <Audio ref={playerRef} src={audioUrl} fallback={t('media.audioNotSupported')} />;
+    if (!isAnnotated)
+        return (
+            <div className={cn('flex flex-col items-center', className)}>
+                <PlayerFrame
+                    playerRef={playerRef}
+                    // The page of an object has its download, which it can refuse, and so does who gives an address.
+                    onDownload={
+                        source && !url && !givenObject
+                            ? () => downloadMedia(client.files, source, audioUrl, pcmFormat(audio) && 'audio.wav')
+                            : undefined
+                    }
+                    className="w-full max-w-2xl rounded-md border border-border pt-1"
+                >
+                    {player}
+                </PlayerFrame>
+            </div>
+        );
+    const isOpen = annotations !== undefined && annotations.visibility?.isShown !== false;
     return (
-        <div className={`flex flex-col items-center gap-4 ${className ?? ''}`.trim()}>
-            {/* biome-ignore lint/a11y/useMediaCaption: caption tracks are not authored for user-uploaded media; falls back to browser controls and transcript metadata */}
-            <audio src={audioUrl} controls className="w-full max-w-2xl">
-                {t('media.audioNotSupported')}
-            </audio>
-            {metadata?.duration && (
-                <div className="text-sm text-muted">
-                    {t('media.duration', { duration: formatDuration(metadata.duration) })}
-                </div>
-            )}
-        </div>
+        <AnnotatedMedia
+            annotations={annotations}
+            headerContainer={headerContainer}
+            playerRef={playerRef}
+            // Without the list, as high as the player. The layout needs a height to share.
+            className={cn(isOpen ? 'h-full' : 'h-20', className)}
+        >
+            {player}
+        </AnnotatedMedia>
     );
 }

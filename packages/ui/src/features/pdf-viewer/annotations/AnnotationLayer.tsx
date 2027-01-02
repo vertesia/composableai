@@ -6,12 +6,14 @@ import {
     pdfRectToDisplayed,
     pdfToDisplayed,
 } from '@vertesia/common';
+import { cn } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import {
     type CSSProperties,
     type KeyboardEvent,
     type MouseEvent,
     type PointerEvent,
+    useContext,
     useEffect,
     useId,
     useMemo,
@@ -38,6 +40,7 @@ import {
     strokeThrough,
     turnPage,
 } from './geometry.js';
+import { outlineOf, PictureContext } from './picture.js';
 import type { PdfAnnotation, PdfAnnotationDrawing, PdfAnnotationShape } from './types.js';
 import {
     type AnnotationEditor,
@@ -53,6 +56,8 @@ const FINE_STEP = 1;
 const BORDER_TARGET = 12;
 /** Width of the lines, in points (chosen). */
 const LINE_WIDTH = 2;
+/** What shows of the outline on each side of a line, in points (chosen). */
+const OUTLINE_WIDTH = 1;
 /** Width of an underline and of a strikethrough, in points: thinner, so that small text stays readable (chosen). */
 const MARK_LINE_WIDTH = 1;
 /** Size of the text of a text box, in points: a common size of printed text (chosen). */
@@ -79,10 +84,12 @@ interface AnnotationLayerProps {
     rotation: PdfViewRotation;
     /** Its width on the screen, in CSS pixels. */
     pageWidth: number;
+    /** Its place in the element around it, in CSS pixels. All of that element when absent. */
+    box?: { left: number; top: number; width: number; height: number };
 }
 
 /** The annotations of a page, drawn over it, and what a tool needs to draw there. */
-export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWidth }: AnnotationLayerProps) {
+export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWidth, box }: AnnotationLayerProps) {
     const layerRef = useRef<HTMLDivElement>(null);
     const turned = useMemo(() => turnPage(geometry, rotation), [geometry, rotation]);
     const { width, height } = pdfDisplayedSize(turned);
@@ -102,7 +109,8 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
 
     const drawn = editor.drawn.filter(({ page }) => page === pageNumber);
     const unsaved = [...editor.saving, ...(editor.draft ? [editor.draft] : [])].filter(
-        ({ page }) => page === pageNumber,
+        (drawing): drawing is PdfAnnotationDrawing & { shape: PdfAnnotationShape } =>
+            drawing.page === pageNumber && drawing.shape.type !== 'moment' && editor.isOnScreen(drawing),
     );
     const selected = drawn.find(({ id }) => id === selectedId);
 
@@ -115,7 +123,7 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
     });
 
     return (
-        <div ref={layerRef} className="pointer-events-none absolute inset-0">
+        <div ref={layerRef} className={cn('pointer-events-none absolute', !box && 'inset-0')} style={box}>
             {/* The list of annotations says the same to screen readers, and does all that can be done here. */}
             {[true, false].map((isHighlight) => (
                 <svg
@@ -186,13 +194,37 @@ const REDACTION_LOOKS = {
     withdrawn: { fill: 'none', stroke: '#6b7280', strokeDasharray: '1 3' },
 } as const;
 
-function Shape({
+interface ShapeProps {
+    drawing: { shape: PdfAnnotationShape } & Pick<PdfAnnotation, 'color' | 'text' | 'fill' | 'redaction'>;
+    turned: PdfPageGeometry;
+}
+
+/** A page is white. On a picture, whose color can be any, each line has an outline, and a text box has a background. */
+function Shape({ drawing, turned }: ShapeProps) {
+    const isPicture = useContext(PictureContext);
+    if (!isPicture) return <PlainShape drawing={drawing} turned={turned} />;
+    const { shape, color = DEFAULT_COLORS[shape.type], fill } = drawing;
+    const outline = outlineOf(color);
+    return (
+        <>
+            {/* A note has a border of its own. */}
+            {shape.type !== 'text' && (
+                <PlainShape
+                    drawing={{ ...drawing, color: outline }}
+                    turned={turned}
+                    lineWidth={LINE_WIDTH + 2 * OUTLINE_WIDTH}
+                />
+            )}
+            <PlainShape drawing={{ ...drawing, fill: fill ?? outline }} turned={turned} />
+        </>
+    );
+}
+
+function PlainShape({
     drawing: { shape, color = DEFAULT_COLORS[shape.type], fill, text, redaction },
     turned,
-}: {
-    drawing: Pick<PdfAnnotationDrawing, 'shape' | 'color' | 'text'> & Pick<PdfAnnotation, 'fill' | 'redaction'>;
-    turned: PdfPageGeometry;
-}) {
+    lineWidth = LINE_WIDTH,
+}: ShapeProps & { lineWidth?: number }) {
     const redactionLook = { ...REDACTION_LOOKS[redaction?.status ?? 'proposed'], strokeWidth: 1.5 };
     if (shape.type === 'redact-text') {
         return shape.quads.map((quad) => (
@@ -224,7 +256,7 @@ function Shape({
                 d={pathOf(shape, turned)}
                 fill="none"
                 stroke={color}
-                strokeWidth={LINE_WIDTH}
+                strokeWidth={lineWidth}
                 strokeLinecap="round"
                 strokeLinejoin="round"
             />
@@ -239,9 +271,9 @@ function Shape({
         return (
             <g transform={transform}>
                 {shape.type === 'freetext' ? (
-                    <TextBox width={w} height={h} color={color} fill={fill} text={text} />
+                    <TextBox width={w} height={h} color={color} fill={fill} text={text} lineWidth={lineWidth - 1} />
                 ) : (
-                    <StampMark width={w} height={h} color={color} text={text} />
+                    <StampMark width={w} height={h} color={color} text={text} lineWidth={lineWidth} />
                 )}
             </g>
         );
@@ -255,13 +287,13 @@ function Shape({
                 ry={(y1 - y0) / 2}
                 fill="none"
                 stroke={color}
-                strokeWidth={LINE_WIDTH}
+                strokeWidth={lineWidth}
             />
         );
     }
     if (shape.type === 'square') {
         return (
-            <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} fill="none" stroke={color} strokeWidth={LINE_WIDTH} />
+            <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} fill="none" stroke={color} strokeWidth={lineWidth} />
         );
     }
     // A sheet with lines of text, in a square of 20.
@@ -278,13 +310,14 @@ interface WrittenProps {
     height: number;
     color: string;
     text?: string;
+    lineWidth: number;
 }
 
 /** Text that does not fit is cut, as PDF readers do. The list has all of it. */
-function TextBox({ width, height, color, fill = 'none', text }: WrittenProps & Pick<PdfAnnotation, 'fill'>) {
+function TextBox({ width, height, color, fill = 'none', text, lineWidth }: WrittenProps & Pick<PdfAnnotation, 'fill'>) {
     return (
         <>
-            <rect width={width} height={height} fill={fill} stroke={color} />
+            <rect width={width} height={height} fill={fill} stroke={color} strokeWidth={lineWidth} />
             <foreignObject width={width} height={height}>
                 <div
                     dir="auto"
@@ -318,7 +351,7 @@ function fitStamp(text: string, width: number, height: number) {
 }
 
 /** One line of text, as large as fits in its frame. */
-function StampMark({ width, height, color, text }: WrittenProps) {
+function StampMark({ width, height, color, text, lineWidth }: WrittenProps) {
     const { size, length } = useMemo(() => fitStamp(text ?? '', width, height), [text, width, height]);
     return (
         <>
@@ -330,12 +363,16 @@ function StampMark({ width, height, color, text }: WrittenProps) {
                 rx={4}
                 fill="none"
                 stroke={color}
-                strokeWidth={LINE_WIDTH}
+                strokeWidth={lineWidth}
             />
             <text
                 x={width / 2}
                 y={height / 2}
                 fill={color}
+                // Of the outline: the text itself has no border.
+                stroke={lineWidth > LINE_WIDTH ? color : undefined}
+                strokeWidth={lineWidth - LINE_WIDTH}
+                strokeLinejoin="round"
                 fontFamily={STAMP_FONT}
                 fontWeight="bold"
                 fontSize={size}
@@ -368,10 +405,26 @@ const HANDLE_TARGET = 12;
 
 const CURSORS = { nwse: 'cursor-nwse-resize', nesw: 'cursor-nesw-resize' };
 
+/**
+ * Keeps the page still while one finger moves on an element. Two scroll or zoom, and the browser then cancels what the
+ * first one started. `touch-action` cannot say this: Safari gives no scroll to two fingers without one for one finger,
+ * and Chrome does not apply it to the line of a drawing. React only adds listeners that cannot prevent a scroll.
+ */
+function keepStillForOneFinger(element: Element | null) {
+    if (!element) return;
+    const prevent = (event: TouchEvent) => {
+        if (event.touches.length === 1 && event.cancelable) event.preventDefault();
+    };
+    const listener = prevent as EventListener;
+    element.addEventListener('touchmove', listener, { passive: false });
+    return () => element.removeEventListener('touchmove', listener);
+}
+
 /** The outline of the selected annotation, and what the pointer drags to move or resize it. */
 function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: SelectionProps) {
     const { width, height } = pdfDisplayedSize(turned);
     const { shape } = annotation;
+    const isPicture = useContext(PictureContext);
     const [dragged, setDragged] = useState<PdfAnnotationShape>();
     /**
      * `annotation` is the one that the user took: see `movedOf`. `shape` is the last place: a quick drag ends before
@@ -460,7 +513,7 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
     const mover = {
         ...handlers(),
         'data-drag': 'move',
-        className: 'cursor-move touch-none',
+        className: 'cursor-move',
         fill: 'transparent',
         stroke: 'transparent',
         strokeWidth: BORDER_TARGET * unit,
@@ -471,12 +524,14 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
     };
     return (
         <svg
+            ref={keepStillForOneFinger}
             aria-hidden="true"
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="none"
             className="absolute inset-0 size-full"
         >
             {dragged && <Shape drawing={{ ...annotation, shape: dragged }} turned={turned} />}
+            {isPicture && <rect {...box} fill="none" stroke="#fff" strokeWidth={2.5 * unit} />}
             <rect
                 ref={outlineRef}
                 {...box}
@@ -485,6 +540,7 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
                 strokeWidth={1.5 * unit}
                 strokeDasharray={4 * unit}
             />
+            {/* Not with the events of a pointer: a finger tells where it is only once it is down. A drag goes on there. */}
             {canDrag && isLined(shown) && <path {...mover} d={pathOf(shown, turned)} />}
             {canDrag && shown.type === 'circle' && (
                 <ellipse {...mover} cx={(x0 + x1) / 2} cy={(y0 + y1) / 2} rx={(x1 - x0) / 2} ry={(y1 - y0) / 2} />
@@ -534,12 +590,16 @@ interface DrawingSurfaceProps {
  */
 function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, anchor, steps }: DrawingSurfaceProps) {
     const { t } = useUITranslation();
+    const isPicture = useContext(PictureContext);
     const { width, height } = pdfDisplayedSize(turned);
     const { tool, drawBetween, addPoint, cancelDrag } = editor;
     const isFreehand = tool === 'ink' && !drawBetween;
     const surfaceRef = useRef<HTMLDivElement>(null);
     const crosshairRef = useRef<SVGCircleElement>(null);
     const helpId = useId();
+    const isDragged = drawBetween !== undefined || isFreehand;
+    // Not with a tool that only takes taps: one finger then scrolls, and one that shakes a little still taps.
+    useEffect(() => (isDragged ? keepStillForOneFinger(surfaceRef.current) : undefined), [isDragged]);
     /** Where the keyboard is. */
     const [crosshair, setCrosshair] = useState<PdfPoint>();
     const [pointer, setPointer] = useState<PdfPoint>();
@@ -658,11 +718,11 @@ function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, 
             role="application"
             // biome-ignore lint/a11y/noNoninteractiveTabindex: the arrow keys draw on it
             tabIndex={0}
-            aria-label={t('pdf.drawOnPage', { pageNumber })}
+            aria-label={isPicture ? t('pdf.drawOnPicture') : t('pdf.drawOnPage', { pageNumber })}
             aria-describedby={helpId}
             className={
                 isCovering
-                    ? 'pointer-events-auto absolute inset-0 cursor-crosshair touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+                    ? 'pointer-events-auto absolute inset-0 cursor-crosshair touch-manipulation outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
                     : 'absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
             }
             // Its focus ring is on the page too.
@@ -674,7 +734,7 @@ function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, 
                 hasDragged.current = false;
                 // The pointer draws from now on.
                 setCrosshair(undefined);
-                if (!(drawBetween || isFreehand) || event.button !== 0) return;
+                if (!isDragged || event.button !== 0) return;
                 event.currentTarget.setPointerCapture(event.pointerId);
                 pressed.current = { pointerId: event.pointerId, at: pointOf(event) };
                 strokeRef.current = [clampPoint(pointOf(event), turned)];
@@ -742,24 +802,32 @@ function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, 
                     return <circle key={index} cx={cx} cy={cy} r={4 * unit} fill={PAGE_INK} />;
                 })}
                 {anchor && <circle cx={anchor[0]} cy={anchor[1]} r={4 * unit} fill={PAGE_INK} />}
+                {crosshair && isPicture && <Crosshair at={crosshair} unit={unit} color="#fff" lineWidth={4} />}
                 {crosshair && (
-                    <g stroke={PAGE_INK} strokeWidth={1.5 * unit}>
-                        <line
-                            x1={crosshair[0]}
-                            x2={crosshair[0]}
-                            y1={crosshair[1] - 12 * unit}
-                            y2={crosshair[1] + 12 * unit}
-                        />
-                        <line
-                            x1={crosshair[0] - 12 * unit}
-                            x2={crosshair[0] + 12 * unit}
-                            y1={crosshair[1]}
-                            y2={crosshair[1]}
-                        />
-                        <circle ref={crosshairRef} cx={crosshair[0]} cy={crosshair[1]} r={12 * unit} fill="none" />
-                    </g>
+                    <Crosshair ref={crosshairRef} at={crosshair} unit={unit} color={PAGE_INK} lineWidth={1.5} />
                 )}
             </svg>
         </div>
+    );
+}
+
+interface CrosshairProps {
+    at: PdfPoint;
+    unit: number;
+    color: string;
+    /** In CSS pixels. */
+    lineWidth: number;
+    ref?: React.Ref<SVGCircleElement>;
+}
+
+/** Where the keyboard is. */
+function Crosshair({ at: [x, y], unit, color, lineWidth, ref }: CrosshairProps) {
+    const size = 12 * unit;
+    return (
+        <g stroke={color} strokeWidth={lineWidth * unit}>
+            <line x1={x} x2={x} y1={y - size} y2={y + size} />
+            <line x1={x - size} x2={x + size} y1={y} y2={y} />
+            <circle ref={ref} cx={x} cy={y} r={size} fill="none" />
+        </g>
     );
 }

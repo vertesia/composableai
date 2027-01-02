@@ -1653,7 +1653,7 @@ describe('the annotations of a PDF', () => {
         const isThere = () => [drawn() > 0, screen.queryByRole('button', { name: 'Rectangle' }) !== null];
         expect(isThere()).toEqual([false, false]);
         expect(screen.queryByRole('button', { name: '4 annotations' })).toBeNull();
-        await user.click(screen.getByRole('button', { name: 'Show annotations (4)', pressed: false }));
+        await user.click(screen.getByRole('button', { name: 'Show annotations: 4', pressed: false }));
         expect(hidden.onChange).toHaveBeenCalledExactlyOnceWith(true);
 
         const shown = visibility(true);
@@ -2364,7 +2364,7 @@ describe('the annotations of a PDF', () => {
                 return { ...all, onDecide, redactions, list: within(marksList()) };
             };
 
-            it('has the conversation in place of the form, and alone while there is no mark', async () => {
+            it('has the conversation in place of the form, in a view of its own', async () => {
                 const onManagePolicies = vi.fn();
                 const { redactions } = withSearches({ onStart: async () => {}, onManagePolicies });
                 const { user, annotations, show } = setupMarks({
@@ -2374,14 +2374,17 @@ describe('the annotations of a PDF', () => {
                 await user.click(tool('0 annotations'));
                 await user.click(tool('Redaction'));
                 screen.getByText('Page 1, mark none, request none');
-                // There is nothing else to go back to.
-                expect(screen.queryByRole('button', { name: 'Redact with an agent' })).toBeNull();
                 await user.click(screen.getByRole('button', { name: 'More actions' }));
                 await user.click(await screen.findByRole('menuitem', { name: 'Manage policies' }));
                 expect(onManagePolicies).toHaveBeenCalledOnce();
                 show({ ...annotations, items: [marks[0]] });
-                screen.getByRole('button', { name: 'Redact with an agent' });
+                expect(screen.queryByRole('button', { name: 'Redact with an agent' })).toBeNull();
                 expect(screen.queryByRole('button', { name: 'Find what to redact' })).toBeNull();
+                show({ ...annotations, items: [] });
+                await user.click(screen.getByRole('button', { name: 'Redact with an agent' }));
+                expect(tool('Agent').getAttribute('aria-pressed')).toBe('true');
+                // The button that was used is hidden.
+                expect(document.activeElement).toBe(tool('Agent'));
             });
 
             it('keeps what the user writes to the agent when the first mark comes, and when the last one goes', async () => {
@@ -2401,20 +2404,107 @@ describe('the annotations of a PDF', () => {
                 }
             });
 
-            it('shows the conversation, which knows the page and the selected mark, until it is closed', async () => {
+            it('shows the conversation, which knows the page and the selected mark, and keeps it hidden', async () => {
                 const { user, list } = await openWith([marks[0]]);
-                const chat = within(screen.getByRole('region', { name: 'Redact with an agent' }));
-                chat.getByText('Page 1, mark none, request none');
+                const chat = screen.getByRole('region', { name: 'Redact with an agent' });
+                const isHidden = () => chat.classList.contains('hidden');
+                // Hidden, and there: it has what the user writes, and hears what the agent changes.
+                within(chat).getByText('Page 1, mark none, request none');
+                expect(isHidden()).toBe(true);
+                expect(renderAssistant.mock.lastCall?.[0].isShown).toBe(false);
+                await user.click(tool('Agent'));
+                expect(isHidden()).toBe(false);
+                expect(renderAssistant.mock.lastCall?.[0].isShown).toBe(true);
+                expect(marksList().classList.contains('hidden')).toBe(true);
+                await user.click(tool('Redaction'));
+                expect(isHidden()).toBe(true);
                 await user.click(list.getByRole('button', { name: /^Go to the redaction mark/ }));
-                chat.getByText('Page 1, mark m1, request none');
-                await user.click(screen.getByRole('button', { name: 'Redact with an agent' }));
-                // Hidden, and still there: it has what the user writes, and hears what the agent changes.
-                expect(screen.queryByRole('region', { name: 'Redact with an agent' })?.className ?? 'hidden').toMatch(
-                    /hidden/,
-                );
                 screen.getByText('Page 1, mark m1, request none');
                 await user.click(tool('1 annotation'));
                 screen.getByText('Page 1, mark m1, request none');
+            });
+
+            it('shows a mark that is chosen on its page in the list, once the conversation is closed', async () => {
+                const { user } = await openWith([marks[0]]);
+                const at = { clientX: 150, clientY: 150 };
+                const clickMark = () => {
+                    fireEvent.pointerDown(screen.getByTestId('page-1'), at);
+                    fireEvent.click(screen.getByTestId('page-1'), at);
+                };
+                await user.click(tool('Agent'));
+                clickMark();
+                screen.getByText('Page 1, mark m1, request none');
+                expect(tool('Agent').getAttribute('aria-pressed')).toBe('true');
+                await user.click(tool('1 annotation'));
+                clickMark();
+                await waitFor(() => expect(marksList().classList.contains('hidden')).toBe(false));
+            });
+
+            it('scrolls to the chosen mark each time that the list of marks is shown', async () => {
+                const { user, list } = await openWith([marks[0]]);
+                await user.click(list.getByRole('button', { name: /^Go to the redaction mark/ }));
+                const scroll = vi.mocked(Element.prototype.scrollIntoView);
+                const isListScrolled = () =>
+                    scroll.mock.contexts.some((element) => marksList().contains(element as Node));
+                scroll.mockClear();
+                await user.click(tool('Annotations'));
+                expect(isListScrolled()).toBe(false);
+                await user.click(tool('Redaction'));
+                expect(isListScrolled()).toBe(true);
+            });
+
+            it('keeps the focus in the panel when the row of its views goes away with the conversation', async () => {
+                const redactions = { canAdd: false, renderAssistant };
+                const { user, annotations, show } = setupMarks({ items: [marks[0]], canAdd: false, redactions });
+                await user.click(tool('1 annotation'));
+                await user.click(tool('Agent'));
+                await user.click(tool('Redaction'));
+                expect(document.activeElement).toBe(tool('Redaction'));
+                show({ ...annotations, redactions: { ...redactions, renderAssistant: undefined } });
+                expect(screen.queryByRole('button', { name: 'Redaction' })).toBeNull();
+                expect(document.activeElement).not.toBe(document.body);
+            });
+
+            it('says how far a search is above the list and the conversation, not above the annotations', async () => {
+                const { redactions } = withSearches({ latest: searchDone });
+                const { user } = setupMarks({
+                    items: [found('a1', 'Acme')],
+                    redactions: { ...redactions, canAdd: true, renderAssistant },
+                });
+                await user.click(tool('1 annotation'));
+                await user.click(tool('Redaction'));
+                const states = () => screen.getAllByRole('status').filter(({ textContent }) => textContent);
+                const [state] = states();
+                expect(state.closest('.hidden')).toBeNull();
+                await user.click(tool('Agent'));
+                expect(states()).toEqual([state]);
+                expect(state.closest('.hidden')).toBeNull();
+                await user.click(tool('Annotations'));
+                expect(state.closest('.hidden')).not.toBeNull();
+            });
+
+            it('tells it when it is out of sight, and forgets a request once it is gone', async () => {
+                const acme = found('a1', 'Acme', 'rejected');
+                const { user, annotations, show, onDecide, redactions, list } = await openWith([
+                    found('a1', 'Acme'),
+                    found('b1', 'Initech'),
+                ]);
+                onDecide.mockImplementationOnce(async () => {
+                    act(() => show({ ...annotations, redactions, items: [acme, found('b1', 'Initech')] }));
+                });
+                await user.click(list.getAllByRole('button', { name: /^Reject:/ })[0]);
+                await user.click(list.getByRole('button', { name: 'Ask the agent to withdraw similar marks' }));
+                expect(renderAssistant.mock.lastCall?.[0]).toMatchObject({ isShown: true, request: expect.anything() });
+                await user.click(tool('2 annotations'));
+                expect(renderAssistant.mock.lastCall?.[0].isShown).toBe(false);
+                await user.click(tool('2 annotations'));
+
+                const without = { ...redactions, renderAssistant: undefined };
+                show({ ...annotations, redactions: without, items: [acme, found('b1', 'Initech')] });
+                expect(document.activeElement).not.toBe(document.body);
+                show({ ...annotations, redactions, items: [acme, found('b1', 'Initech')] });
+                await user.click(tool('Agent'));
+                screen.getByText(/request none$/);
             });
 
             it('asks it to withdraw what is like the marks that the user rejected', async () => {
@@ -2432,6 +2522,7 @@ describe('the annotations of a PDF', () => {
                 await user.click(list.getAllByRole('button', { name: /^Reject:/ })[0]);
                 await user.click(list.getByRole('button', ask));
                 screen.getByText(/request I rejected these marks: “Acme”\. Withdraw the other marks/);
+                expect(tool('Agent').getAttribute('aria-pressed')).toBe('true');
                 expect(list.queryByRole('button', ask)).toBeNull();
                 expect(document.activeElement).not.toBe(document.body);
             });

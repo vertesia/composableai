@@ -32,13 +32,25 @@ export type PdfAnnotationShape =
     /** A part of a page to redact, or all of it. */
     | { type: 'redact-area'; rect: PdfRect };
 
+/** Nothing drawn: a comment on a moment or a part of a video or a sound. */
+export type PdfAnnotationMoment = { type: 'moment' };
+
+/** In seconds from the start of a video or a sound as it is played. */
+export interface PdfAnnotationTime {
+    start: number;
+    /** Of a part: the first moment after it. */
+    end?: number;
+}
+
 export type PdfAnnotationTool = PdfAnnotationShape['type'] | 'arrow';
 
 /** What a person draws or writes. */
 export interface PdfAnnotationDrawing {
     /** Starts at 1. */
     page: number;
-    shape: PdfAnnotationShape;
+    shape: PdfAnnotationShape | PdfAnnotationMoment;
+    /** Of a video or a sound. */
+    time?: PdfAnnotationTime;
     /** As `#rrggbb`. */
     color?: string;
     text?: string;
@@ -109,7 +121,7 @@ export interface PdfAnnotationReply {
 export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
     id: string;
     /** `other` is a shape that this version does not draw: the annotation is only listed. */
-    shape: PdfAnnotationShape | { type: 'other' };
+    shape: PdfAnnotationDrawing['shape'] | { type: 'other' };
     /** The background of a text box, as `#rrggbb` or `#rrggbbaa`. */
     fill?: string;
     /** The ref of its author, as `user:<id>`. */
@@ -228,8 +240,10 @@ export interface PdfRedactionAssistantView {
     selected?: PdfAnnotation;
     /** What the user asked with a button of the list, to send as their message. Every new object is another message. */
     request?: { text: string };
-    /** In the title of the conversation, for its buttons (with a portal). */
+    /** Beside the name of the conversation, for its buttons (with a portal). */
     titleBar?: HTMLElement | null;
+    /** Whether the user sees it. It stays while they look at the marks, so that it can tell when the agent changed them. */
+    isShown?: boolean;
 }
 
 /** What the user can do with redaction marks. They are among the annotations of the document. */
@@ -245,8 +259,8 @@ export interface PdfRedactions {
     /** With it, the user sees the latest search for what to redact. */
     searches?: PdfRedactionSearches;
     /**
-     * Draws a conversation with an agent that works on the same marks. It fills the place that it gets, above the
-     * list, once the user opens it.
+     * Draws a conversation with an agent that works on the same marks. It fills the place that it gets, in a view of
+     * its own beside the list of the marks.
      */
     renderAssistant?: (view: PdfRedactionAssistantView) => ReactNode;
     /** Accepts or rejects marks, takes the decisions back, or proposes withdrawn ones again. */
@@ -268,6 +282,11 @@ export interface PdfRedactions {
  */
 export interface PdfAnnotations {
     items: PdfAnnotation[];
+    /**
+     * For a document that is not a PDF itself, such as a Word file: the PDF made from it that they are on. The viewer shows
+     * this one with them.
+     */
+    madePdf?: { source: string; etag?: string };
     /** Lets the user show and hide the annotations with their tools. Without it, they are always there. */
     visibility?: { isShown: boolean; onChange: (isShown: boolean) => void };
     /** Whether the user can add one. */

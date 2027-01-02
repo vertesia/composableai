@@ -21,8 +21,13 @@ describe('pcm16LeToWav', () => {
 });
 
 const { client } = vi.hoisted(() => ({ client: { files: { getDownloadUrl: vi.fn() } } }));
-vi.mock('@vertesia/ui/core', () => ({ Spinner: () => null }));
-vi.mock('@vertesia/ui/i18n', () => ({ useUITranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('@vertesia/ui/core', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    Spinner: () => null,
+}));
+vi.mock('@vertesia/ui/i18n', () => ({
+    useUITranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
+}));
 vi.mock('@vertesia/ui/session', () => ({ useUserSession: () => ({ client }) }));
 
 const audio: AudioResult = {

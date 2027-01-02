@@ -20,9 +20,11 @@ import {
     Underline,
     Waypoints,
 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { NewReasonField } from './AnnotationForm.js';
 import { isFocusLost } from './focus.js';
+import { isMarkTool } from './geometry.js';
+import { PictureContext } from './picture.js';
 import type { PdfAnnotationTool } from './types.js';
 import { type AnnotationEditor, isTextTool } from './useAnnotationEditor.js';
 
@@ -30,6 +32,7 @@ import { type AnnotationEditor, isTextTool } from './useAnnotationEditor.js';
 export function AnnotationToolbar({ editor, currentPage }: { editor: AnnotationEditor; currentPage: number }) {
     const { t } = useUITranslation();
     const { annotations, tool, moving, isUnsaved } = editor;
+    const isPicture = useContext(PictureContext);
     const tools: { type: PdfAnnotationTool; label: string; help: string; Icon: LucideIcon }[] = [
         { type: 'highlight', label: t('pdf.highlight'), help: t('pdf.markHelp'), Icon: Highlighter },
         { type: 'underline', label: t('pdf.underline'), help: t('pdf.markHelp'), Icon: Underline },
@@ -60,7 +63,11 @@ export function AnnotationToolbar({ editor, currentPage }: { editor: AnnotationE
         { type: 'redact-area', label: t('pdf.redactArea'), help: t('pdf.redactAreaHelp'), Icon: SquareDashed },
     ];
     const canRedact = annotations?.redactions?.canAdd === true;
-    const groups = [...(annotations?.canAdd ? [tools] : []), ...(canRedact ? [redactionTools] : [])];
+    const groups = [
+        // A picture has no text to mark.
+        ...(annotations?.canAdd ? [isPicture ? tools.filter(({ type }) => !isMarkTool(type)) : tools] : []),
+        ...(canRedact ? [redactionTools] : []),
+    ];
     const active = [...tools, ...redactionTools].find(({ type }) => type === tool);
 
     // The surface that the tool put on the page had the focus, or the button that ends the tool.
@@ -95,7 +102,7 @@ export function AnnotationToolbar({ editor, currentPage }: { editor: AnnotationE
                                     data-tool={type}
                                     variant={tool === type ? 'secondary' : 'ghost'}
                                     size="xs"
-                                    className="shrink-0"
+                                    className="shrink-0 any-pointer-coarse:h-9 any-pointer-coarse:w-10"
                                     title={label}
                                     tooltipPlacement="right"
                                     aria-pressed={tool === type}
@@ -122,17 +129,26 @@ export function AnnotationToolbar({ editor, currentPage }: { editor: AnnotationE
                     <Button
                         variant="outline"
                         size="xs"
-                        className="shrink-0"
+                        className="shrink-0 any-pointer-coarse:h-9 any-pointer-coarse:px-4"
+                        // The text that a finger selected stays selected, to be marked.
+                        onMouseDown={(event) => editor.hasTextToMark() && event.preventDefault()}
                         onClick={moving ? editor.stop : editor.finish}
                     >
                         {moving ? t('modal.cancel') : t('pdf.done')}
                     </Button>
                 </div>
             )}
-            <span role="status" className="sr-only">
-                <span key={editor.message.count}>{editor.message.text}</span>
-            </span>
+            <AnnotationStatus editor={editor} />
         </>
+    );
+}
+
+/** Tells screen readers what the user did. */
+export function AnnotationStatus({ editor: { message } }: { editor: AnnotationEditor }) {
+    return (
+        <span role="status" className="sr-only">
+            <span key={message.count}>{message.text}</span>
+        </span>
     );
 }
 
@@ -169,7 +185,7 @@ export function AnnotationVisibilityButton({ editor }: { editor: AnnotationEdito
             variant={isShown ? 'secondary' : 'ghost'}
             size="xs"
             title={label}
-            aria-label={count > 0 ? `${label} (${count})` : label}
+            aria-label={count > 0 ? `${label}: ${count}` : label}
             aria-pressed={isShown}
             onClick={() => editor.show(!isShown)}
         >

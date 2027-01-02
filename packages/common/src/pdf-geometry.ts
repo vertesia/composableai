@@ -87,3 +87,15 @@ export function displayedRectToPdf(rect: PdfRect, page: PdfPageGeometry): PdfRec
 function rectAround(a: PdfPoint, b: PdfPoint): PdfRect {
     return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
 }
+
+/**
+ * The longest side of a picture, in points: that of an A4 page. So the places do not depend on which copy of it is shown,
+ * and notes, stamps and text have the size that they have on the page of a PDF.
+ */
+const LONGEST_SIDE = 842;
+
+/** The space of the annotations of a picture, which starts at its bottom left corner, as that of a page. */
+export function pictureGeometry({ width, height }: { width: number; height: number }): PdfPageGeometry {
+    const toPoints = (pixels: number) => (pixels * LONGEST_SIDE) / Math.max(width, height);
+    return { crop_box: [0, 0, toPoints(width), toPoints(height)], rotation: 0, user_unit: 1 };
+}

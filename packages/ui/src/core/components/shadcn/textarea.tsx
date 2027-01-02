@@ -7,8 +7,17 @@ interface TextareaProps extends React.ComponentProps<'textarea'> {
     maxLines?: number;
 }
 
-function Textarea({ className, minLines, maxLines, value, ...props }: TextareaProps) {
+function Textarea({ className, minLines, maxLines, value, ref, ...props }: TextareaProps) {
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+    /** Both the one of the caller and its own, which the height needs. */
+    const setRef = useCallback(
+        (el: HTMLTextAreaElement | null) => {
+            textareaRef.current = el;
+            if (typeof ref === 'function') return ref(el);
+            if (ref) ref.current = el;
+        },
+        [ref],
+    );
     const growing = minLines !== undefined || maxLines !== undefined;
 
     const resize = useCallback(() => {
@@ -42,7 +51,9 @@ function Textarea({ className, minLines, maxLines, value, ...props }: TextareaPr
 
     return (
         <textarea
-            ref={textareaRef}
+            ref={setRef}
+            // Else the browser's two rows are its lowest height.
+            rows={minLines}
             data-slot="textarea"
             value={value}
             className={cn(

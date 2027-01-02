@@ -44,6 +44,35 @@ async function buildChartFrame() {
 }
 const chartFrame = await buildChartFrame();
 
+/**
+ * A CommonJS dependency that requires React gets it from an import: rolldown leaves the `require` of an external package
+ * as it is, which throws in a browser, when the bundle is loaded.
+ */
+const REACT_REQUIRE = /\brequire\(\s*(["'])(react|react-dom|react\/jsx-runtime)\1\s*\)/g;
+const REACT_IMPORT = 'react-import:';
+const reactInCommonJs = {
+    name: 'react-in-common-js',
+    transform: {
+        // By name, because a text that looks like one can be in any file: the runtime of the player's components, and the
+        // `react-dom/client` that the sign-in preview loads.
+        filter: { id: /react-compiler-runtime|react-dom/, code: REACT_REQUIRE },
+        handler: (code) => ({ code: code.replace(REACT_REQUIRE, `require("${REACT_IMPORT}$2")`), map: null }),
+    },
+    resolveId: (id) => (id.startsWith(REACT_IMPORT) ? `\0${id}` : undefined),
+    load(id) {
+        if (!id.startsWith(`\0${REACT_IMPORT}`)) return undefined;
+        const name = JSON.stringify(id.slice(REACT_IMPORT.length + 1));
+        return `import * as all from ${name};\nexport * from ${name};\nexport default all;`;
+    },
+    generateBundle(_options, bundle) {
+        for (const file of Object.values(bundle)) {
+            if (file.type === 'chunk' && file.code.includes('Calling `require` for')) {
+                throw new Error(`${file.fileName} requires an external package, which throws in a browser`);
+            }
+        }
+    },
+};
+
 const jsEntries = entries.map((name) => ({
     input: path.join(outputDir, name, 'index.js'),
     output: {
@@ -67,6 +96,7 @@ const jsEntries = entries.map((name) => ({
     },
     // Writes the notices of the packages each sub-path bundle inlines beside it.
     plugins: [
+        reactInCommonJs,
         thirdPartyLicenses({
             title: `vertesia-ui-${name}.js`,
             noticesFileName: `vertesia-ui-${name}.THIRD-PARTY-NOTICES.txt`,

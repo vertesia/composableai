@@ -1,6 +1,7 @@
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { ListSelectionAction, ListSelectionBar } from '@vertesia/ui/layout';
 import { ListChecks } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useDocumentSelection } from '../DocumentSelectionProvider';
 import { useShownObjects } from '../ObjectCompanionContext';
 import { isForeignObject, useObjectOrigins } from '../ObjectOriginContext';
@@ -14,6 +15,8 @@ interface SelectionBarProps {
     allowDelete?: boolean;
     /** Opt-in, as in `SelectionActions`: running a workflow is its own permission. */
     allowWorkflowRun?: boolean;
+    /** What else the page lets the user do with the selection, as `ListSelectionAction`s; before the other actions. */
+    children?: ReactNode;
 }
 
 /**
@@ -38,6 +41,7 @@ function SelectionBarContent({
     allowMutations = true,
     allowDelete = true,
     allowWorkflowRun = false,
+    children,
 }: SelectionBarProps) {
     const { t } = useUITranslation();
     const selection = useDocumentSelection();
@@ -68,6 +72,7 @@ function SelectionBarContent({
             onClear={() => selection.removeAll()}
             clearLabel={t('store.clearObjectSelection')}
         >
+            {children}
             {actions.map((action) => {
                 const Icon = action.icon;
                 return (

@@ -7,6 +7,7 @@ import {
     pdfDisplayedSize,
     pdfRectToDisplayed,
     pdfToDisplayed,
+    pictureGeometry,
 } from './pdf-geometry.js';
 
 /** A page cropped away from its origin: 300 wide, 400 high. */
@@ -57,4 +58,11 @@ describe('PDF page geometry', () => {
         const turned = rotation === 90 || rotation === 270;
         expect([x1 - x0, y1 - y0]).toEqual(turned ? [15, 60] : [60, 15]);
     });
+});
+
+it('gives a picture the same space whichever copy of it is shown', () => {
+    const space = { crop_box: [0, 0, 842, 421], rotation: 0, user_unit: 1 };
+    expect(pictureGeometry({ width: 4000, height: 2000 })).toEqual(space);
+    expect(pictureGeometry({ width: 1596, height: 798 })).toEqual(space);
+    expect(pictureGeometry({ width: 1000, height: 2000 }).crop_box).toEqual([0, 0, 421, 842]);
 });
