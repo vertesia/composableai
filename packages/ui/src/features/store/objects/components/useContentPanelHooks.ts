@@ -183,7 +183,12 @@ export function usePdfProcessingStatus(objectId: string, shouldPoll: boolean) {
 /**
  * Hook for managing Office document to PDF conversion.
  */
-export function useOfficePdfConversion(objectId: string, enabled: boolean) {
+export function useOfficePdfConversion(
+    objectId: string,
+    enabled: boolean,
+    /** Called once the PDF is made, before it is shown. */
+    onMade?: () => Promise<unknown> | undefined,
+) {
     const { client } = useUserSession();
     const { t } = useUITranslation();
 
@@ -195,6 +200,8 @@ export function useOfficePdfConversion(objectId: string, enabled: boolean) {
     // Only the first request asks the server to generate the PDF. It stays set until a request gets an answer,
     // so a failed first request does not lose the conversion.
     const generateRef = useRef(false);
+    const latestOnMade = useRef(onMade);
+    latestOnMade.current = onMade;
 
     // Checks every 5 seconds while the PDF is generating. A permanent error ends the conversion with a message;
     // a transient one is retried.
@@ -213,6 +220,8 @@ export function useOfficePdfConversion(objectId: string, enabled: boolean) {
                 return false;
             }
             if (response.status === 'found' && response.renditions?.length) {
+                await latestOnMade.current?.();
+                if (signal.aborted) return false;
                 setPdfUrl(response.renditions[0]);
                 setErrorKey(undefined);
             } else {
