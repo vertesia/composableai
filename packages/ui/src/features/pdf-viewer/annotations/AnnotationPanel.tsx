@@ -2,7 +2,9 @@ import { Button, cn } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { AnnotationList } from './AnnotationList.js';
+import { isFocusLost } from './focus.js';
 import { RedactionList } from './RedactionList.js';
+import { SearchState } from './RedactionSearch.js';
 import type { PdfRedactionAssistantView } from './types.js';
 import type { AnnotationEditor } from './useAnnotationEditor.js';
 
@@ -30,8 +32,18 @@ export function AnnotationPanel({ editor, onShowPage, currentPage, pageCount }: 
         if (needsAssistant) setHasAssistant(true);
     }, [needsAssistant, setHasAssistant]);
     const [request, setRequest] = useState<PdfRedactionAssistantView['request']>();
+    // Another conversation must not get it.
+    if (request && !renderAssistant) setRequest(undefined);
     const [titleBar, setTitleBar] = useState<HTMLElement | null>(null);
     const agentButton = useRef<HTMLButtonElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+    // The conversation can go away by itself, with its tab.
+    useEffect(() => {
+        if (!showsAgent) return;
+        return () => {
+            if (isFocusLost()) panelRef.current?.focus();
+        };
+    }, [showsAgent]);
     /** From a button of the list, which is hidden then. */
     const goToAgent = () => {
         editor.showAgent();
@@ -49,7 +61,7 @@ export function AnnotationPanel({ editor, onShowPage, currentPage, pageCount }: 
         renderAssistant !== undefined && { id: 'agent', label: t('pdf.agent'), show: editor.showAgent },
     ].filter((view) => view !== false);
     return (
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div ref={panelRef} tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
             {redactions && views.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1 border-b border-border p-1">
                     {views.map(({ id, label, show }) => (
@@ -65,6 +77,18 @@ export function AnnotationPanel({ editor, onShowPage, currentPage, pageCount }: 
                         </Button>
                     ))}
                     <div ref={setTitleBar} className={cn('ms-auto flex', !showsAgent && 'hidden')} />
+                </div>
+            )}
+            {/* The agent or the user can have started it. Always there, as only a change of its text is read aloud. */}
+            {renderAssistant && redactions?.searches && (
+                <div
+                    className={cn(
+                        'max-h-2/5 shrink-0 overflow-y-auto',
+                        redactions.searches.latest && 'border-b border-border p-2',
+                        shown === 'annotations' && 'hidden',
+                    )}
+                >
+                    <SearchState editor={editor} search={redactions.searches.latest} onShowPage={onShowPage} />
                 </div>
             )}
             <AnnotationList
@@ -90,16 +114,19 @@ export function AnnotationPanel({ editor, onShowPage, currentPage, pageCount }: 
             {renderAssistant && hasAssistant && (
                 <section
                     aria-label={t('pdf.redactWithAgent')}
-                    // In a narrow window, a conversation fixes its message box to the window: here, to this panel.
-                    className={cn('min-h-0 flex-1 overflow-hidden contain-layout', !showsAgent && 'hidden')}
+                    className={cn('min-h-0 flex-1 overflow-y-auto', !showsAgent && 'hidden')}
                 >
-                    {renderAssistant({
-                        page: currentPage,
-                        selected: editor.shown.find(({ id, redaction }) => redaction && id === editor.selectedId),
-                        request,
-                        titleBar,
-                        isShown: showsAgent,
-                    })}
+                    {/* Room for the message box: a lower panel scrolls. In a narrow window, a conversation fixes that box
+                    to the window: here, to this panel. */}
+                    <div className="h-full min-h-72 overflow-hidden contain-layout">
+                        {renderAssistant({
+                            page: currentPage,
+                            selected: editor.shown.find(({ id, redaction }) => redaction && id === editor.selectedId),
+                            request,
+                            titleBar,
+                            isShown: showsAgent && editor.isListOpen,
+                        })}
+                    </div>
                 </section>
             )}
         </div>

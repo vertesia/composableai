@@ -37,7 +37,7 @@ import { FilterBar } from './FilterBar.js';
 import { matcherOf, NO_FILTER } from './filter.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
-import { RedactionSearchPanel, SearchState, usePatternNames } from './RedactionSearch.js';
+import { RedactionSearchPanel, usePatternNames } from './RedactionSearch.js';
 import type { PdfAnnotation, PdfRedactionStatus, PdfRedactions } from './types.js';
 import type { AnnotationEditor } from './useAnnotationEditor.js';
 
@@ -181,7 +181,6 @@ export function RedactionList({
             {searches && !hasAgent && (searches.onStart || searches.latest) && (
                 <RedactionSearchPanel editor={editor} searches={searches} onShowPage={onShowPage} />
             )}
-            {searches && hasAgent && <SearchState editor={editor} search={searches.latest} onShowPage={onShowPage} />}
             {redactions?.pagesSeen && pageCount !== undefined && (
                 <PagesToOpen
                     pagesSeen={redactions.pagesSeen}
@@ -588,11 +587,12 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
             else leave.current();
         };
     }, [isDeciding]);
-    // Chosen on its page: the item may be out of view in the list.
+    // Chosen on its page: the item may be out of view in the list, or the list hidden by the conversation.
+    const isListShown = !editor.showsAgent;
     // biome-ignore lint/correctness/useExhaustiveDependencies: the selected one can be revealed again
     useEffect(() => {
-        if (isSelected) itemRef.current?.scrollIntoView({ block: 'nearest' });
-    }, [isSelected, editor.revealCount]);
+        if (isSelected && isListShown) itemRef.current?.scrollIntoView({ block: 'nearest' });
+    }, [isSelected, isListShown, editor.revealCount]);
     useFocusAfter(isEdited, editRef);
     // Someone else deleted it, and its form was all that was left of it.
     useEffect(() => {

@@ -2424,6 +2424,48 @@ describe('the annotations of a PDF', () => {
                 screen.getByText('Page 1, mark m1, request none');
             });
 
+            it('says how far a search is above the list and the conversation, not above the annotations', async () => {
+                const { redactions } = withSearches({ latest: searchDone });
+                const { user } = setupMarks({
+                    items: [found('a1', 'Acme')],
+                    redactions: { ...redactions, canAdd: true, renderAssistant },
+                });
+                await user.click(tool('1 annotation'));
+                await user.click(tool('Redaction'));
+                const states = () => screen.getAllByRole('status').filter(({ textContent }) => textContent);
+                const [state] = states();
+                expect(state.closest('.hidden')).toBeNull();
+                await user.click(tool('Agent'));
+                expect(states()).toEqual([state]);
+                expect(state.closest('.hidden')).toBeNull();
+                await user.click(tool('Annotations'));
+                expect(state.closest('.hidden')).not.toBeNull();
+            });
+
+            it('tells it when it is out of sight, and forgets a request once it is gone', async () => {
+                const acme = found('a1', 'Acme', 'rejected');
+                const { user, annotations, show, onDecide, redactions, list } = await openWith([
+                    found('a1', 'Acme'),
+                    found('b1', 'Initech'),
+                ]);
+                onDecide.mockImplementationOnce(async () => {
+                    act(() => show({ ...annotations, redactions, items: [acme, found('b1', 'Initech')] }));
+                });
+                await user.click(list.getAllByRole('button', { name: /^Reject:/ })[0]);
+                await user.click(list.getByRole('button', { name: 'Ask the agent to withdraw similar marks' }));
+                expect(renderAssistant.mock.lastCall?.[0]).toMatchObject({ isShown: true, request: expect.anything() });
+                await user.click(tool('2 annotations'));
+                expect(renderAssistant.mock.lastCall?.[0].isShown).toBe(false);
+                await user.click(tool('2 annotations'));
+
+                const without = { ...redactions, renderAssistant: undefined };
+                show({ ...annotations, redactions: without, items: [acme, found('b1', 'Initech')] });
+                expect(document.activeElement).not.toBe(document.body);
+                show({ ...annotations, redactions, items: [acme, found('b1', 'Initech')] });
+                await user.click(tool('Agent'));
+                screen.getByText(/request none$/);
+            });
+
             it('asks it to withdraw what is like the marks that the user rejected', async () => {
                 const acme = found('a1', 'Acme');
                 const { user, annotations, show, onDecide, redactions, list } = await openWith([

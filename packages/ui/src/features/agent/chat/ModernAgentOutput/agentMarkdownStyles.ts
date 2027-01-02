@@ -2,6 +2,7 @@
 export const AGENT_PROSE_CLASS = [
     'agent-markdown vprose prose max-w-none break-words text-sm leading-6 text-foreground/80',
     'prose-p:my-2 prose-p:leading-6 prose-li:my-0.5 prose-pre:my-3 prose-headings:tracking-normal',
+    'compact:leading-5 compact:[&_p]:my-1.5 compact:[&_p]:leading-5',
     'prose-headings:text-foreground prose-strong:text-foreground prose-code:text-foreground',
     'prose-a:text-foreground prose-a:underline prose-a:decoration-muted prose-a:underline-offset-4',
     'prose-p:text-foreground/80 prose-li:text-foreground/80 prose-li:marker:text-muted',

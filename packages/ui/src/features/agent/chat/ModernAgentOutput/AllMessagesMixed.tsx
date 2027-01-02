@@ -494,7 +494,7 @@ function SummaryUserBubble({
                             className={cn(
                                 'agent-markdown vprose prose max-w-none wrap-break-word text-sm leading-6 compact:leading-5 text-foreground/90',
                                 'prose-p:my-0 prose-p:leading-6 prose-a:text-foreground prose-a:underline prose-a:decoration-muted prose-a:underline-offset-4',
-                                '[&_p+_p]:mt-2',
+                                '[&_p+_p]:mt-2 compact:[&_p]:leading-5',
                             )}
                         >
                             {textContent}
@@ -2657,6 +2657,20 @@ function AllMessagesMixedComponent({
             }
         };
     }, [messages.length, streamingMessages.size, streamingContentBucket, performScroll, disableAutoScroll]);
+
+    // What arrives while the conversation is hidden, as in another tab, cannot scroll it: go to the end once it is shown.
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container || disableAutoScroll) return;
+        let wasHidden = container.clientHeight === 0;
+        const observer = new ResizeObserver(() => {
+            const isHidden = container.clientHeight === 0;
+            if (wasHidden && !isHidden && !userScrolledUpRef.current) container.scrollTop = container.scrollHeight;
+            wasHidden = isHidden;
+        });
+        observer.observe(container);
+        return () => observer.disconnect();
+    }, [disableAutoScroll]);
 
     // Sort all messages chronologically and dedupe adjacent identical messages
     // Low-signal messages are suppressed at the source (server-side) via shouldSuppressLowSignalMessage

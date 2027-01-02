@@ -3,6 +3,7 @@ import type { VertesiaClient } from '@vertesia/client';
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { notifyResize, ResizeObserverStub } from '../../../../__tests__/resizeObserver';
 import { I18nProvider, i18nInstance } from '../../../../i18n/index.js';
 import { ReactRouterContext, type RouterContext } from '../../../../router/index.js';
 import { UserSession, UserSessionContext } from '../../../../session/index.js';
@@ -3491,5 +3492,46 @@ describe('AllMessagesMixed model reasoning', () => {
 
         expect(screen.getByRole('button', { name: 'Thinking' }).getAttribute('aria-expanded')).toBe('false');
         expect(screen.getAllByText('Compare both options')).toHaveLength(1);
+    });
+});
+
+describe('AllMessagesMixed hidden, as in another tab', () => {
+    const message = makeMessage({ timestamp: 1000, type: AgentMessageType.ANSWER, message: 'The first one' });
+    let height = 0;
+
+    beforeEach(() => {
+        height = 0;
+        Element.prototype.scrollTo = vi.fn();
+        vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+        vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => height);
+        vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+    });
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    const resize = (to: number) => {
+        height = to;
+        act(notifyResize);
+    };
+    const scrolled = (container: HTMLElement) =>
+        [...container.querySelectorAll('*')].filter(({ scrollTop }) => scrollTop === 900).length;
+
+    it('goes to its end once it is shown, and stays where it is when it is only resized', () => {
+        const { container } = renderSummary([message], true);
+        expect(scrolled(container)).toBe(0);
+        resize(300);
+        expect(scrolled(container)).toBe(1);
+
+        for (const element of container.querySelectorAll('*')) element.scrollTop = 0;
+        resize(400);
+        expect(scrolled(container)).toBe(0);
+    });
+
+    it('stays where it is when nothing may scroll it', () => {
+        const { container } = renderSummary([message], true, undefined, { disableAutoScroll: true });
+        resize(300);
+        expect(scrolled(container)).toBe(0);
     });
 });
