@@ -73,6 +73,13 @@ const selected = () => order().filter((_, i) => options()[i].getAttribute('aria-
 const page = (number: number) => screen.getByRole('option', { name: new RegExp(`^Page ${number} of`) });
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
 
+it('tells how many pages the file has', async () => {
+    const onLoad = vi.fn();
+    renderWithProviders(<PdfPageEditor pdfUrl="blob:contract" onChange={vi.fn()} onLoad={onLoad} />);
+    await act(async () => {});
+    expect(onLoad).toHaveBeenCalledExactlyOnceWith(PAGES);
+});
+
 it('turns, moves and leaves out the chosen pages, and takes it back', async () => {
     const { user, onChange, container } = await setup();
     expect(order()).toEqual([1, 2, 3, 4, 5]);

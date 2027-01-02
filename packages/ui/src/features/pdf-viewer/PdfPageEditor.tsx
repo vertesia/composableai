@@ -43,6 +43,8 @@ interface PdfPageEditorProps {
      * `parts` has the same pages by document, when there are to be several.
      */
     onChange: (pages: PdfChangedPage[] | undefined, parts?: PdfChangedPage[][]) => void;
+    /** Gets how many pages the file has, once it is loaded. */
+    onLoad?: (pageCount: number) => void;
     /** Whether the pages can be split into several documents. */
     canSplit?: boolean;
     /** While the change is being saved. */
@@ -64,12 +66,16 @@ export function PdfPageEditor(props: PdfPageEditorProps) {
     return <FileEditor key={props.pdfUrl} {...props} />;
 }
 
-function FileEditor({ pdfUrl, ...props }: PdfPageEditorProps) {
+function FileEditor({ pdfUrl, onLoad, ...props }: PdfPageEditorProps) {
     const [pageCount, setPageCount] = useState(0);
+    const handleLoad = (count: number) => {
+        setPageCount(count);
+        onLoad?.(count);
+    };
     return (
         // react-pdf puts a block around the pages: without it, only the grid scrolls.
         <div className={cn('flex min-h-0 flex-col *:contents', props.className)}>
-            <SharedPdfProvider pdfUrl={pdfUrl} onLoadSuccess={setPageCount}>
+            <SharedPdfProvider pdfUrl={pdfUrl} onLoadSuccess={handleLoad}>
                 {() => pageCount > 0 && <PageGrid key={pageCount} pageCount={pageCount} {...props} />}
             </SharedPdfProvider>
         </div>
@@ -87,7 +93,7 @@ function PageGrid({
     onChange,
     canSplit = false,
     isDisabled = false,
-}: Omit<PdfPageEditorProps, 'pdfUrl'> & { pageCount: number }) {
+}: Omit<PdfPageEditorProps, 'pdfUrl' | 'onLoad'> & { pageCount: number }) {
     const { t, i18n } = useUITranslation();
     const [{ pages, selected }, setEdited] = useState<Edited>(() => ({
         pages: pagesOfFile(pageCount),
