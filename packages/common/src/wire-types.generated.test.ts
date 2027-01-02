@@ -3667,6 +3667,137 @@ interface Checks {
         W.QuotaTierResponse,
         z.infer<typeof import('./api-schemas/quota.js').QuotaTierResponseSchema>
     >;
+    RecordsSettings: Same<W.RecordsSettings, z.infer<typeof import('./api-schemas/records.js').RecordsSettingsSchema>>;
+    UpdateRecordsSettingsPayload: Same<
+        W.UpdateRecordsSettingsPayload,
+        z.infer<typeof import('./api-schemas/records.js').UpdateRecordsSettingsPayloadSchema>
+    >;
+    OpenMatterPayload: Same<
+        W.OpenMatterPayload,
+        z.infer<typeof import('./api-schemas/records.js').OpenMatterPayloadSchema>
+    >;
+    Matter: Same<W.Matter, z.infer<typeof import('./api-schemas/records.js').MatterSchema>>;
+    MatterDocumentCounts: Same<
+        W.MatterDocumentCounts,
+        z.infer<typeof import('./api-schemas/records.js').MatterDocumentCountsSchema>
+    >;
+    MatterDetails: Same<W.MatterDetails, z.infer<typeof import('./api-schemas/records.js').MatterDetailsSchema>>;
+    MatterDocumentIdsPayload: Same<
+        W.MatterDocumentIdsPayload,
+        z.infer<typeof import('./api-schemas/records.js').MatterDocumentIdsPayloadSchema>
+    >;
+    MatterDocumentsChange: Same<
+        W.MatterDocumentsChange,
+        z.infer<typeof import('./api-schemas/records.js').MatterDocumentsChangeSchema>
+    >;
+    MatterDocumentsQuery: Same<
+        W.MatterDocumentsQuery,
+        z.infer<typeof import('./api-schemas/records.js').MatterDocumentsQuerySchema>
+    >;
+    MatterDocument: Same<W.MatterDocument, z.infer<typeof import('./api-schemas/records.js').MatterDocumentSchema>>;
+    MatterDocumentPage: Same<
+        W.MatterDocumentPage,
+        z.infer<typeof import('./api-schemas/records.js').MatterDocumentPageSchema>
+    >;
+    MatterExport: Same<W.MatterExport, z.infer<typeof import('./api-schemas/records.js').MatterExportSchema>>;
+    RecordsRunResponse: Same<
+        W.RecordsRunResponse,
+        z.infer<typeof import('./api-schemas/records.js').RecordsRunResponseSchema>
+    >;
+    RecordsRestoreReport: Same<
+        W.RecordsRestoreReport,
+        z.infer<typeof import('./api-schemas/records.js').RecordsRestoreReportSchema>
+    >;
+    RecordSeriesRule: Same<
+        W.RecordSeriesRule,
+        z.infer<typeof import('./api-schemas/records.js').RecordSeriesRuleSchema>
+    >;
+    SaveRecordSeriesPayload: Same<
+        W.SaveRecordSeriesPayload,
+        z.infer<typeof import('./api-schemas/records.js').SaveRecordSeriesPayloadSchema>
+    >;
+    RecordSeries: Same<W.RecordSeries, z.infer<typeof import('./api-schemas/records.js').RecordSeriesSchema>>;
+    RecordSeriesList: Same<
+        W.RecordSeriesList,
+        z.infer<typeof import('./api-schemas/records.js').RecordSeriesListSchema>
+    >;
+    RecordQuote: Same<W.RecordQuote, z.infer<typeof import('./api-schemas/records.js').RecordQuoteSchema>>;
+    ProposeRecordPayload: Same<
+        W.ProposeRecordPayload,
+        z.infer<typeof import('./api-schemas/records.js').ProposeRecordPayloadSchema>
+    >;
+    RecordProposal: Same<W.RecordProposal, z.infer<typeof import('./api-schemas/records.js').RecordProposalSchema>>;
+    RecordProposalsQuery: Same<
+        W.RecordProposalsQuery,
+        z.infer<typeof import('./api-schemas/records.js').RecordProposalsQuerySchema>
+    >;
+    RecordProposalPage: Same<
+        W.RecordProposalPage,
+        z.infer<typeof import('./api-schemas/records.js').RecordProposalPageSchema>
+    >;
+    RecordProposalGroupList: Same<
+        W.RecordProposalGroupList,
+        z.infer<typeof import('./api-schemas/records.js').RecordProposalGroupListSchema>
+    >;
+    DecideRecordProposalsPayload: Same<
+        W.DecideRecordProposalsPayload,
+        z.infer<typeof import('./api-schemas/records.js').DecideRecordProposalsPayloadSchema>
+    >;
+    RecordDecisionResult: Same<
+        W.RecordDecisionResult,
+        z.infer<typeof import('./api-schemas/records.js').RecordDecisionResultSchema>
+    >;
+    DocumentRecord: Same<W.DocumentRecord, z.infer<typeof import('./api-schemas/records.js').DocumentRecordSchema>>;
+    KeepRecordPayload: Same<
+        W.KeepRecordPayload,
+        z.infer<typeof import('./api-schemas/records.js').KeepRecordPayloadSchema>
+    >;
+    CorrectRecordPayload: Same<
+        W.CorrectRecordPayload,
+        z.infer<typeof import('./api-schemas/records.js').CorrectRecordPayloadSchema>
+    >;
+    DueRecordsQuery: Same<W.DueRecordsQuery, z.infer<typeof import('./api-schemas/records.js').DueRecordsQuerySchema>>;
+    DueRecordPage: Same<W.DueRecordPage, z.infer<typeof import('./api-schemas/records.js').DueRecordPageSchema>>;
+    RecordBatchPathParams: Same<
+        W.RecordBatchPathParams,
+        z.infer<typeof import('./api-schemas/records.js').RecordBatchPathParamsSchema>
+    >;
+    RecordBatch: Same<W.RecordBatch, z.infer<typeof import('./api-schemas/records.js').RecordBatchSchema>>;
+    RecordBatchList: Same<W.RecordBatchList, z.infer<typeof import('./api-schemas/records.js').RecordBatchListSchema>>;
+    RecordBatchDetails: Same<
+        W.RecordBatchDetails,
+        z.infer<typeof import('./api-schemas/records.js').RecordBatchDetailsSchema>
+    >;
+    RecordBatchRecordsQuery: Same<
+        W.RecordBatchRecordsQuery,
+        z.infer<typeof import('./api-schemas/records.js').RecordBatchRecordsQuerySchema>
+    >;
+    RecordBatchPage: Same<W.RecordBatchPage, z.infer<typeof import('./api-schemas/records.js').RecordBatchPageSchema>>;
+    ApproveRecordBatchPayload: Same<
+        W.ApproveRecordBatchPayload,
+        z.infer<typeof import('./api-schemas/records.js').ApproveRecordBatchPayloadSchema>
+    >;
+    RecordBatchCertificate: Same<
+        W.RecordBatchCertificate,
+        z.infer<typeof import('./api-schemas/records.js').RecordBatchCertificateSchema>
+    >;
+    MatterPathParams: Same<
+        W.MatterPathParams,
+        z.infer<typeof import('./api-schemas/records.js').MatterPathParamsSchema>
+    >;
+    MatterList: Same<W.MatterList, z.infer<typeof import('./api-schemas/records.js').MatterListSchema>>;
+    RecordsDocumentPathParams: Same<
+        W.RecordsDocumentPathParams,
+        z.infer<typeof import('./api-schemas/records.js').RecordsDocumentPathParamsSchema>
+    >;
+    MatterExportList: Same<
+        W.MatterExportList,
+        z.infer<typeof import('./api-schemas/records.js').MatterExportListSchema>
+    >;
+    MatterExportPathParams: Same<
+        W.MatterExportPathParams,
+        z.infer<typeof import('./api-schemas/records.js').MatterExportPathParamsSchema>
+    >;
     ResourceRef: Same<W.ResourceRef, z.infer<typeof import('./api-schemas/agent-runs.js').ResourceRefSchema>>;
     ResponseAction: Same<
         W.ResponseAction,
@@ -10727,6 +10858,182 @@ interface Checks {
         W.ApiComponentTypes['ContentSourceSampleDiscovery'],
         z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSampleDiscoverySchema>
     >;
+    'component:RecordsSettings': Same<
+        W.ApiComponentTypes['RecordsSettings'],
+        z.infer<typeof import('./api-schemas/records.js').RecordsSettingsSchema>
+    >;
+    'component:UpdateRecordsSettingsPayload': Same<
+        W.ApiComponentTypes['UpdateRecordsSettingsPayload'],
+        z.infer<typeof import('./api-schemas/records.js').UpdateRecordsSettingsPayloadSchema>
+    >;
+    'component:MatterPathParams': Same<
+        W.ApiComponentTypes['MatterPathParams'],
+        z.infer<typeof import('./api-schemas/records.js').MatterPathParamsSchema>
+    >;
+    'component:OpenMatterPayload': Same<
+        W.ApiComponentTypes['OpenMatterPayload'],
+        z.infer<typeof import('./api-schemas/records.js').OpenMatterPayloadSchema>
+    >;
+    'component:Matter': Same<
+        W.ApiComponentTypes['Matter'],
+        z.infer<typeof import('./api-schemas/records.js').MatterSchema>
+    >;
+    'component:MatterDocumentCounts': Same<
+        W.ApiComponentTypes['MatterDocumentCounts'],
+        z.infer<typeof import('./api-schemas/records.js').MatterDocumentCountsSchema>
+    >;
+    'component:MatterDetails': Same<
+        W.ApiComponentTypes['MatterDetails'],
+        z.infer<typeof import('./api-schemas/records.js').MatterDetailsSchema>
+    >;
+    'component:MatterList': Same<
+        W.ApiComponentTypes['MatterList'],
+        z.infer<typeof import('./api-schemas/records.js').MatterListSchema>
+    >;
+    'component:MatterDocumentIdsPayload': Same<
+        W.ApiComponentTypes['MatterDocumentIdsPayload'],
+        z.infer<typeof import('./api-schemas/records.js').MatterDocumentIdsPayloadSchema>
+    >;
+    'component:MatterDocumentsChange': Same<
+        W.ApiComponentTypes['MatterDocumentsChange'],
+        z.infer<typeof import('./api-schemas/records.js').MatterDocumentsChangeSchema>
+    >;
+    'component:RecordsDocumentPathParams': Same<
+        W.ApiComponentTypes['RecordsDocumentPathParams'],
+        z.infer<typeof import('./api-schemas/records.js').RecordsDocumentPathParamsSchema>
+    >;
+    'component:MatterDocumentsQuery': Same<
+        W.ApiComponentTypes['MatterDocumentsQuery'],
+        z.infer<typeof import('./api-schemas/records.js').MatterDocumentsQuerySchema>
+    >;
+    'component:MatterDocument': Same<
+        W.ApiComponentTypes['MatterDocument'],
+        z.infer<typeof import('./api-schemas/records.js').MatterDocumentSchema>
+    >;
+    'component:MatterDocumentPage': Same<
+        W.ApiComponentTypes['MatterDocumentPage'],
+        z.infer<typeof import('./api-schemas/records.js').MatterDocumentPageSchema>
+    >;
+    'component:MatterExport': Same<
+        W.ApiComponentTypes['MatterExport'],
+        z.infer<typeof import('./api-schemas/records.js').MatterExportSchema>
+    >;
+    'component:MatterExportList': Same<
+        W.ApiComponentTypes['MatterExportList'],
+        z.infer<typeof import('./api-schemas/records.js').MatterExportListSchema>
+    >;
+    'component:MatterExportPathParams': Same<
+        W.ApiComponentTypes['MatterExportPathParams'],
+        z.infer<typeof import('./api-schemas/records.js').MatterExportPathParamsSchema>
+    >;
+    'component:RecordsRunResponse': Same<
+        W.ApiComponentTypes['RecordsRunResponse'],
+        z.infer<typeof import('./api-schemas/records.js').RecordsRunResponseSchema>
+    >;
+    'component:RecordsRestoreReport': Same<
+        W.ApiComponentTypes['RecordsRestoreReport'],
+        z.infer<typeof import('./api-schemas/records.js').RecordsRestoreReportSchema>
+    >;
+    'component:RecordSeriesRule': Same<
+        W.ApiComponentTypes['RecordSeriesRule'],
+        z.infer<typeof import('./api-schemas/records.js').RecordSeriesRuleSchema>
+    >;
+    'component:SaveRecordSeriesPayload': Same<
+        W.ApiComponentTypes['SaveRecordSeriesPayload'],
+        z.infer<typeof import('./api-schemas/records.js').SaveRecordSeriesPayloadSchema>
+    >;
+    'component:RecordSeries': Same<
+        W.ApiComponentTypes['RecordSeries'],
+        z.infer<typeof import('./api-schemas/records.js').RecordSeriesSchema>
+    >;
+    'component:RecordSeriesList': Same<
+        W.ApiComponentTypes['RecordSeriesList'],
+        z.infer<typeof import('./api-schemas/records.js').RecordSeriesListSchema>
+    >;
+    'component:RecordQuote': Same<
+        W.ApiComponentTypes['RecordQuote'],
+        z.infer<typeof import('./api-schemas/records.js').RecordQuoteSchema>
+    >;
+    'component:ProposeRecordPayload': Same<
+        W.ApiComponentTypes['ProposeRecordPayload'],
+        z.infer<typeof import('./api-schemas/records.js').ProposeRecordPayloadSchema>
+    >;
+    'component:RecordProposal': Same<
+        W.ApiComponentTypes['RecordProposal'],
+        z.infer<typeof import('./api-schemas/records.js').RecordProposalSchema>
+    >;
+    'component:RecordProposalsQuery': Same<
+        W.ApiComponentTypes['RecordProposalsQuery'],
+        z.infer<typeof import('./api-schemas/records.js').RecordProposalsQuerySchema>
+    >;
+    'component:RecordProposalPage': Same<
+        W.ApiComponentTypes['RecordProposalPage'],
+        z.infer<typeof import('./api-schemas/records.js').RecordProposalPageSchema>
+    >;
+    'component:RecordProposalGroupList': Same<
+        W.ApiComponentTypes['RecordProposalGroupList'],
+        z.infer<typeof import('./api-schemas/records.js').RecordProposalGroupListSchema>
+    >;
+    'component:DecideRecordProposalsPayload': Same<
+        W.ApiComponentTypes['DecideRecordProposalsPayload'],
+        z.infer<typeof import('./api-schemas/records.js').DecideRecordProposalsPayloadSchema>
+    >;
+    'component:RecordDecisionResult': Same<
+        W.ApiComponentTypes['RecordDecisionResult'],
+        z.infer<typeof import('./api-schemas/records.js').RecordDecisionResultSchema>
+    >;
+    'component:DocumentRecord': Same<
+        W.ApiComponentTypes['DocumentRecord'],
+        z.infer<typeof import('./api-schemas/records.js').DocumentRecordSchema>
+    >;
+    'component:KeepRecordPayload': Same<
+        W.ApiComponentTypes['KeepRecordPayload'],
+        z.infer<typeof import('./api-schemas/records.js').KeepRecordPayloadSchema>
+    >;
+    'component:CorrectRecordPayload': Same<
+        W.ApiComponentTypes['CorrectRecordPayload'],
+        z.infer<typeof import('./api-schemas/records.js').CorrectRecordPayloadSchema>
+    >;
+    'component:DueRecordsQuery': Same<
+        W.ApiComponentTypes['DueRecordsQuery'],
+        z.infer<typeof import('./api-schemas/records.js').DueRecordsQuerySchema>
+    >;
+    'component:DueRecordPage': Same<
+        W.ApiComponentTypes['DueRecordPage'],
+        z.infer<typeof import('./api-schemas/records.js').DueRecordPageSchema>
+    >;
+    'component:RecordBatchPathParams': Same<
+        W.ApiComponentTypes['RecordBatchPathParams'],
+        z.infer<typeof import('./api-schemas/records.js').RecordBatchPathParamsSchema>
+    >;
+    'component:RecordBatch': Same<
+        W.ApiComponentTypes['RecordBatch'],
+        z.infer<typeof import('./api-schemas/records.js').RecordBatchSchema>
+    >;
+    'component:RecordBatchList': Same<
+        W.ApiComponentTypes['RecordBatchList'],
+        z.infer<typeof import('./api-schemas/records.js').RecordBatchListSchema>
+    >;
+    'component:RecordBatchDetails': Same<
+        W.ApiComponentTypes['RecordBatchDetails'],
+        z.infer<typeof import('./api-schemas/records.js').RecordBatchDetailsSchema>
+    >;
+    'component:RecordBatchRecordsQuery': Same<
+        W.ApiComponentTypes['RecordBatchRecordsQuery'],
+        z.infer<typeof import('./api-schemas/records.js').RecordBatchRecordsQuerySchema>
+    >;
+    'component:RecordBatchPage': Same<
+        W.ApiComponentTypes['RecordBatchPage'],
+        z.infer<typeof import('./api-schemas/records.js').RecordBatchPageSchema>
+    >;
+    'component:ApproveRecordBatchPayload': Same<
+        W.ApiComponentTypes['ApproveRecordBatchPayload'],
+        z.infer<typeof import('./api-schemas/records.js').ApproveRecordBatchPayloadSchema>
+    >;
+    'component:RecordBatchCertificate': Same<
+        W.ApiComponentTypes['RecordBatchCertificate'],
+        z.infer<typeof import('./api-schemas/records.js').RecordBatchCertificateSchema>
+    >;
     'component:CollectionSecuritySettingsResponse': Same<
         W.ApiComponentTypes['CollectionSecuritySettingsResponse'],
         z.infer<typeof import('./api-schemas/content.js').CollectionSecuritySettingsResponseSchema>
@@ -14112,6 +14419,50 @@ const checks: Checks = {
     QuotaEffectiveTier: true,
     QuotaStandingResponse: true,
     QuotaTierResponse: true,
+    RecordsSettings: true,
+    UpdateRecordsSettingsPayload: true,
+    OpenMatterPayload: true,
+    Matter: true,
+    MatterDocumentCounts: true,
+    MatterDetails: true,
+    MatterDocumentIdsPayload: true,
+    MatterDocumentsChange: true,
+    MatterDocumentsQuery: true,
+    MatterDocument: true,
+    MatterDocumentPage: true,
+    MatterExport: true,
+    RecordsRunResponse: true,
+    RecordsRestoreReport: true,
+    RecordSeriesRule: true,
+    SaveRecordSeriesPayload: true,
+    RecordSeries: true,
+    RecordSeriesList: true,
+    RecordQuote: true,
+    ProposeRecordPayload: true,
+    RecordProposal: true,
+    RecordProposalsQuery: true,
+    RecordProposalPage: true,
+    RecordProposalGroupList: true,
+    DecideRecordProposalsPayload: true,
+    RecordDecisionResult: true,
+    DocumentRecord: true,
+    KeepRecordPayload: true,
+    CorrectRecordPayload: true,
+    DueRecordsQuery: true,
+    DueRecordPage: true,
+    RecordBatchPathParams: true,
+    RecordBatch: true,
+    RecordBatchList: true,
+    RecordBatchDetails: true,
+    RecordBatchRecordsQuery: true,
+    RecordBatchPage: true,
+    ApproveRecordBatchPayload: true,
+    RecordBatchCertificate: true,
+    MatterPathParams: true,
+    MatterList: true,
+    RecordsDocumentPathParams: true,
+    MatterExportList: true,
+    MatterExportPathParams: true,
     ResourceRef: true,
     ResponseAction: true,
     AbacScope: true,
@@ -15951,6 +16302,50 @@ const checks: Checks = {
     'component:ContentSourceSampleFile': true,
     'component:ContentSourceContentTypeCount': true,
     'component:ContentSourceSampleDiscovery': true,
+    'component:RecordsSettings': true,
+    'component:UpdateRecordsSettingsPayload': true,
+    'component:MatterPathParams': true,
+    'component:OpenMatterPayload': true,
+    'component:Matter': true,
+    'component:MatterDocumentCounts': true,
+    'component:MatterDetails': true,
+    'component:MatterList': true,
+    'component:MatterDocumentIdsPayload': true,
+    'component:MatterDocumentsChange': true,
+    'component:RecordsDocumentPathParams': true,
+    'component:MatterDocumentsQuery': true,
+    'component:MatterDocument': true,
+    'component:MatterDocumentPage': true,
+    'component:MatterExport': true,
+    'component:MatterExportList': true,
+    'component:MatterExportPathParams': true,
+    'component:RecordsRunResponse': true,
+    'component:RecordsRestoreReport': true,
+    'component:RecordSeriesRule': true,
+    'component:SaveRecordSeriesPayload': true,
+    'component:RecordSeries': true,
+    'component:RecordSeriesList': true,
+    'component:RecordQuote': true,
+    'component:ProposeRecordPayload': true,
+    'component:RecordProposal': true,
+    'component:RecordProposalsQuery': true,
+    'component:RecordProposalPage': true,
+    'component:RecordProposalGroupList': true,
+    'component:DecideRecordProposalsPayload': true,
+    'component:RecordDecisionResult': true,
+    'component:DocumentRecord': true,
+    'component:KeepRecordPayload': true,
+    'component:CorrectRecordPayload': true,
+    'component:DueRecordsQuery': true,
+    'component:DueRecordPage': true,
+    'component:RecordBatchPathParams': true,
+    'component:RecordBatch': true,
+    'component:RecordBatchList': true,
+    'component:RecordBatchDetails': true,
+    'component:RecordBatchRecordsQuery': true,
+    'component:RecordBatchPage': true,
+    'component:ApproveRecordBatchPayload': true,
+    'component:RecordBatchCertificate': true,
     'component:CollectionSecuritySettingsResponse': true,
     'component:CollectionMembersUpdateResult': true,
     'component:CollectionMembersUpdatePayload': true,
@@ -16554,6 +16949,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3426);
+        expect(Object.keys(checks)).toHaveLength(3514);
     });
 });

@@ -1,7 +1,7 @@
 import type { VertesiaClient } from '@vertesia/client';
 import {
     type AppManifest,
-    getOAuthPermissionScopes,
+    getRequestableOAuthPermissionScopes,
     OAUTH_STANDARD_SCOPES,
     Permission,
     type UpdateAppPayload,
@@ -47,7 +47,7 @@ Examples:
 
 /** The permission scopes an app may be allowed. Sign-in scopes (openid, profile, offline_access) are not among them. */
 const APP_PERMISSIONS: ReadonlySet<string> = new Set(
-    getOAuthPermissionScopes().filter((scope) => scope !== Permission.account_member),
+    getRequestableOAuthPermissionScopes().filter((scope) => scope !== Permission.account_member),
 );
 
 function permissionName(scope: string): string {
