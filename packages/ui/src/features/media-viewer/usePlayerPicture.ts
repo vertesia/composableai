@@ -84,7 +84,12 @@ export function usePictureTime(videoRef: RefObject<HTMLMediaElement | null>, isE
         if (!isEnabled || !(video instanceof HTMLVideoElement)) return;
         const update = () => setStoppedAt(video.paused && !video.seeking ? video.currentTime : undefined);
         // At the very start, it may show another picture: its poster.
-        if (video.currentTime > 0) update();
+        const start = () => {
+            const isPictureShown = !video.poster && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
+            if (video.currentTime > 0 || isPictureShown) update();
+        };
+        start();
+        video.addEventListener('loadeddata', start);
         const events = ['play', 'pause', 'seeking', 'seeked'];
         for (const event of events) video.addEventListener(event, update);
         // It plays another file, from the start.
@@ -105,6 +110,7 @@ export function usePictureTime(videoRef: RefObject<HTMLMediaElement | null>, isE
         next();
         return () => {
             for (const event of events) video.removeEventListener(event, update);
+            video.removeEventListener('loadeddata', start);
             video.removeEventListener('emptied', forget);
             if (request !== undefined) video.cancelVideoFrameCallback(request);
         };

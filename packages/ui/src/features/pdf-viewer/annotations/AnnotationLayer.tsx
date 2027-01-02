@@ -86,10 +86,20 @@ interface AnnotationLayerProps {
     pageWidth: number;
     /** Its place in the element around it, in CSS pixels. All of that element when absent. */
     box?: { left: number; top: number; width: number; height: number };
+    /** The height at its bottom where a selected annotation leaves the pointer to what is below, in CSS pixels. */
+    controlsHeight?: number;
 }
 
 /** The annotations of a page, drawn over it, and what a tool needs to draw there. */
-export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWidth, box }: AnnotationLayerProps) {
+export function AnnotationLayer({
+    editor,
+    pageNumber,
+    geometry,
+    rotation,
+    pageWidth,
+    box,
+    controlsHeight = 0,
+}: AnnotationLayerProps) {
     const layerRef = useRef<HTMLDivElement>(null);
     const turned = useMemo(() => turnPage(geometry, rotation), [geometry, rotation]);
     const { width, height } = pdfDisplayedSize(turned);
@@ -150,6 +160,7 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
                     annotation={selected}
                     turned={turned}
                     unit={unit}
+                    controlsHeight={controlsHeight}
                     layerRef={layerRef}
                     outlineRef={selectedRef}
                 />
@@ -396,6 +407,7 @@ interface SelectionProps {
     turned: PdfPageGeometry;
     /** The size of a CSS pixel on the page. */
     unit: number;
+    controlsHeight: number;
     layerRef: React.RefObject<HTMLDivElement | null>;
     outlineRef: React.RefObject<SVGRectElement | null>;
 }
@@ -406,10 +418,11 @@ const HANDLE_TARGET = 12;
 const CURSORS = { nwse: 'cursor-nwse-resize', nesw: 'cursor-nesw-resize' };
 
 /** The outline of the selected annotation, and what the pointer drags to move or resize it. */
-function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: SelectionProps) {
+function Selection({ editor, annotation, turned, unit, controlsHeight, layerRef, outlineRef }: SelectionProps) {
     const { width, height } = pdfDisplayedSize(turned);
     const { shape } = annotation;
     const isPicture = useContext(PictureContext);
+    const clipId = useId();
     const [dragged, setDragged] = useState<PdfAnnotationShape>();
     /**
      * `annotation` is the one that the user took: see `movedOf`. `shape` is the last place: a quick drag ends before
@@ -524,30 +537,38 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
                 strokeWidth={1.5 * unit}
                 strokeDasharray={4 * unit}
             />
-            {canDrag && isLined(shown) && <path {...mover} d={pathOf(shown, turned)} />}
-            {canDrag && shown.type === 'circle' && (
-                <ellipse {...mover} cx={(x0 + x1) / 2} cy={(y0 + y1) / 2} rx={(x1 - x0) / 2} ry={(y1 - y0) / 2} />
+            {/* Not with the events of a pointer: a finger tells where it is only once it is down. A drag goes on there. */}
+            {controlsHeight > 0 && (
+                <clipPath id={clipId}>
+                    <rect width={width} height={Math.max(0, height - controlsHeight * unit)} />
+                </clipPath>
             )}
-            {canDrag && !isLined(shown) && shown.type !== 'circle' && <rect {...mover} {...box} />}
-            {handles.map((handle, index) => (
-                <g
-                    key={index}
-                    {...handlers(handle)}
-                    data-drag="resize"
-                    className={`pointer-events-auto touch-none ${handle.direction ? CURSORS[handle.direction] : 'cursor-move'}`}
-                >
-                    <circle {...targetOf(handle)} r={HANDLE_TARGET * unit} fill="transparent" />
-                    <circle
-                        cx={handle.at[0]}
-                        cy={handle.at[1]}
-                        r={5 * unit}
-                        pointerEvents="none"
-                        fill="#fff"
-                        stroke={PAGE_INK}
-                        strokeWidth={1.5 * unit}
-                    />
-                </g>
-            ))}
+            <g clipPath={controlsHeight > 0 ? `url(#${clipId})` : undefined}>
+                {canDrag && isLined(shown) && <path {...mover} d={pathOf(shown, turned)} />}
+                {canDrag && shown.type === 'circle' && (
+                    <ellipse {...mover} cx={(x0 + x1) / 2} cy={(y0 + y1) / 2} rx={(x1 - x0) / 2} ry={(y1 - y0) / 2} />
+                )}
+                {canDrag && !isLined(shown) && shown.type !== 'circle' && <rect {...mover} {...box} />}
+                {handles.map((handle, index) => (
+                    <g
+                        key={index}
+                        {...handlers(handle)}
+                        data-drag="resize"
+                        className={`pointer-events-auto touch-none ${handle.direction ? CURSORS[handle.direction] : 'cursor-move'}`}
+                    >
+                        <circle {...targetOf(handle)} r={HANDLE_TARGET * unit} fill="transparent" />
+                        <circle
+                            cx={handle.at[0]}
+                            cy={handle.at[1]}
+                            r={5 * unit}
+                            pointerEvents="none"
+                            fill="#fff"
+                            stroke={PAGE_INK}
+                            strokeWidth={1.5 * unit}
+                        />
+                    </g>
+                ))}
+            </g>
         </svg>
     );
 }

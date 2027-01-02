@@ -198,10 +198,15 @@ it('draws on the picture that is shown, and shows it only while the player is st
     // Nothing is drawn before the player is there.
     const isWaiting = () => document.querySelector('[data-waits-for-picture]') !== null;
     expect(isWaiting()).toBe(true);
+    const surface = screen.getByRole('application', { name: 'Draw on the image' });
+    const crosshair = () => surface.parentElement?.querySelector('circle') ?? null;
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    expect(crosshair()).toBeNull();
     act(() => stopped(true));
     expect(isWaiting()).toBe(false);
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    expect(crosshair()).not.toBeNull();
 
-    const surface = screen.getByRole('application', { name: 'Draw on the image' });
     // Between the black bars above and below the picture.
     const layer = surface.parentElement as HTMLElement;
     expect(layer.style).toMatchObject({ left: '0px', top: '50px', width: '400px', height: '200px' });
@@ -237,10 +242,38 @@ it('draws on the picture that is shown, and shows it only while the player is st
     act(() => tell?.(0, { mediaTime: 3.02 } as VideoFrameCallbackMetadata));
     await user.click(button('Rectangle'));
     expect(video.currentTime).toBeCloseTo(3.0342, 4);
+    await user.keyboard('{Escape}');
+
+    // One that is later than the end is on the last picture: what is added there has the time of that picture.
+    annotations.items = [{ ...common, ...drawing, id: 'late', time: { start: 30 } }];
+    show({ ...video1 });
+    video.currentTime = 12;
+    act(() => stopped(true));
+    expect(drawn()).toBe(true);
+    act(() => tell?.(0, { mediaTime: 11.96 } as VideoFrameCallbackMetadata));
+    await user.click(button('Rectangle'));
+    expect(video.currentTime).toBeCloseTo(11.96, 3);
     // Another file: what was there is not on it.
     fireEvent.emptied(video);
     expect(screen.queryByRole('application')).toBeNull();
     expect(drawn()).toBe(false);
+});
+
+it('shows what is drawn on the first picture once that one is there, and not on a poster', async () => {
+    const shape = { type: 'square' as const, rect: [10, 10, 50, 50] as [number, number, number, number] };
+    const { video } = await setup({ items: [{ ...common, shape, id: 'first', time: { start: 0 } }] });
+    for (const [name, value] of Object.entries({ videoWidth: 640, videoHeight: 320, readyState: 2 }))
+        Object.defineProperty(video, name, { value, configurable: true });
+    for (const name of ['clientWidth', 'clientHeight'])
+        Object.defineProperty(video, name, { value: 400, configurable: true });
+    const isDrawn = () => video.parentElement?.querySelector('svg rect') != null;
+    video.poster = 'https://signed.example/poster.jpg';
+    fireEvent.loadedMetadata(video);
+    fireEvent.loadedData(video);
+    expect(isDrawn()).toBe(false);
+    video.removeAttribute('poster');
+    fireEvent.loadedData(video);
+    expect(isDrawn()).toBe(true);
 });
 
 it('checks a start once it is known how long the recording is, and takes the one at its end', async () => {

@@ -3,8 +3,8 @@ import { Button, cn, useFullscreenLayer } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { Maximize2, MessageSquarePlus, X } from 'lucide-react';
 import {
+    type KeyboardEvent,
     type MouseEvent,
-    type PointerEvent,
     type ReactNode,
     type RefObject,
     useCallback,
@@ -91,16 +91,20 @@ export function AnnotatedMedia({
     const { stopAt, isStoppedAt, isStopped } = usePictureTime(playerRef, isVideo && annotations !== undefined);
     /** Of the picture that is drawn on, while a tool is on. */
     const drawingTime = useRef(0);
+    const drawnRef = useRef<PdfAnnotation[]>([]);
     const inTime: PicturesInTime = {
         isShown: useCallback((time) => time !== undefined && isStoppedAt(time.start), [isStoppedAt]),
         onStart: (annotation) => {
-            // Beside what is drawn on the picture already, which can have another time than its start.
-            const there = annotation ?? annotations?.items.find(({ time }) => time && isStoppedAt(time.start));
-            drawingTime.current = stopAt(there?.time?.start);
+            // Beside what is drawn on the picture already, which can have another time than its start. Not what is later than
+            // the end, which the last picture shows.
+            const end = playerRef.current?.duration ?? 0;
+            const there = drawnRef.current.find(({ time }) => time && isStoppedAt(time.start) && !(time.start > end));
+            drawingTime.current = stopAt((annotation ?? there)?.time?.start);
         },
         getTime: () => ({ start: drawingTime.current }),
     };
     const editor = useAnnotationEditor(annotations, rootRef, rootRef, header, isVideo ? inTime : undefined);
+    drawnRef.current = editor.drawn;
     const [duration, setDuration] = useState<number>();
     useEffect(() => {
         const player = playerRef.current;
@@ -151,11 +155,12 @@ export function AnnotatedMedia({
 
     const isOnControls = (y: number) =>
         playerRef.current !== null && y > playerRef.current.getBoundingClientRect().bottom - CONTROLS_HEIGHT;
-    /** The selected drawing takes the pointer: not over the controls, which would be out of reach. */
-    const [givesWay, setGivesWay] = useState(false);
-    const onPointerMove = ({ buttons, clientY }: PointerEvent) => {
-        // A drag goes on there.
-        if (isVideo && buttons === 0) setGivesWay(isOnControls(clientY));
+    const isWaiting = editor.tool !== undefined && !isStopped;
+    /** Nothing is drawn with the keyboard either on another picture. Escape still stops the tool. */
+    const onKeyDown = (event: KeyboardEvent) => {
+        if (!isWaiting || event.key === 'Escape' || event.key === 'Tab') return;
+        event.preventDefault();
+        event.stopPropagation();
     };
     /** A click on a drawing selects it, instead of what the browser does: it plays the video, or fills the screen. */
     const onPictureClick = (event: MouseEvent) => {
@@ -231,11 +236,8 @@ export function AnnotatedMedia({
                     <div
                         // Where the left of a picture is must not depend on the language of the page.
                         dir={isVideo ? 'ltr' : undefined}
-                        className={cn(
-                            isVideo ? 'relative col-start-2 row-start-1 bg-black' : 'shrink-0',
-                            givesWay && '[&_[data-drag]]:pointer-events-none!',
-                        )}
-                        onPointerMove={onPointerMove}
+                        className={isVideo ? 'relative col-start-2 row-start-1 bg-black' : 'shrink-0'}
+                        onKeyDownCapture={onKeyDown}
                         onClick={onPictureClick}
                         onDoubleClick={onPictureClick}
                     >
@@ -248,10 +250,12 @@ export function AnnotatedMedia({
                                 rotation={0}
                                 pageWidth={box.width}
                                 box={box}
+                                // The player can have a black band below the picture.
+                                controlsHeight={Math.max(0, CONTROLS_HEIGHT - box.top)}
                             />
                         )}
                         {/* Nothing is drawn on another picture, while the player looks for the one of the tool. */}
-                        {hasTools && editor.tool && !isStopped && (
+                        {hasTools && isWaiting && (
                             <div data-waits-for-picture className="absolute inset-0 cursor-progress" />
                         )}
                     </div>
