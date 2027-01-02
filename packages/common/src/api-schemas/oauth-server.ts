@@ -590,7 +590,7 @@ export const OAuthTokenExchangeRequestSchema = z
         }),
         scope: z.string().min(1).max(4096).optional().meta({
             description:
-                'Optional space-separated permission subset. Omit to use current user permissions within the connection policy.',
+                'Optional space-separated permission subset. Omit to use current user permissions within the connection policy. Refused on the connection of a service account, whose access is fixed.',
         }),
     })
     .meta({ id: 'OAuthTokenExchangeRequest' });

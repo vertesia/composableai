@@ -46,6 +46,7 @@ import { RefsApi } from './RefsApi.js';
 import RemoteMcpConnectionsApi from './RemoteMcpConnectionsApi.js';
 import { RunsApi } from './RunsApi.js';
 import SecretsApi from './SecretsApi.js';
+import ServiceAccountsApi from './ServiceAccountsApi.js';
 import SharePointEntryApi from './SharePointEntryApi.js';
 import { SharePointLibrariesApi } from './SharePointLibrariesApi.js';
 import SharePointOnboardingApi from './SharePointOnboardingApi.js';
@@ -152,6 +153,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
     tokenServerUrl: string;
 
     oidcFederation: OidcFederationApi;
+    serviceAccounts: ServiceAccountsApi;
     googleDriveReaders: GoogleDriveReadersApi;
     sharepointLibraries: SharePointLibrariesApi;
     sharepointEntry: SharePointEntryApi;
@@ -316,6 +318,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
         this.onResponse = opts.onResponse;
         this.sessionTags = opts.sessionTags;
         this.oidcFederation = new OidcFederationApi(this);
+        this.serviceAccounts = new ServiceAccountsApi(this);
         this.googleDriveReaders = new GoogleDriveReadersApi(this);
         this.sharepointLibraries = new SharePointLibrariesApi(this);
         this.sharepointEntry = new SharePointEntryApi(this);

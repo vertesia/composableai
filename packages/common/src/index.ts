@@ -121,6 +121,7 @@ export type {
 export * from './runs.js';
 export * from './schema-for-extraction.js';
 export * from './secrets.js';
+export * from './service-accounts.js';
 export * from './sharepoint-libraries.js';
 export * from './sharepoint-onboarding.js';
 export * from './skill.js';

@@ -3901,6 +3901,42 @@ interface Checks {
         W.DeleteSecretResponse,
         z.infer<typeof import('./api-schemas/secrets.js').DeleteSecretResponseSchema>
     >;
+    ServiceAccountAccess: Same<
+        W.ServiceAccountAccess,
+        z.infer<typeof import('./api-schemas/service-accounts.js').ServiceAccountAccessSchema>
+    >;
+    ServiceAccount: Same<
+        W.ServiceAccount,
+        z.infer<typeof import('./api-schemas/service-accounts.js').ServiceAccountSchema>
+    >;
+    ServiceAccountArray: Same<
+        W.ServiceAccountArray,
+        z.infer<typeof import('./api-schemas/service-accounts.js').ServiceAccountArraySchema>
+    >;
+    CreateServiceAccountPayload: Same<
+        W.CreateServiceAccountPayload,
+        z.infer<typeof import('./api-schemas/service-accounts.js').CreateServiceAccountPayloadSchema>
+    >;
+    UpdateServiceAccountPayload: Same<
+        W.UpdateServiceAccountPayload,
+        z.infer<typeof import('./api-schemas/service-accounts.js').UpdateServiceAccountPayloadSchema>
+    >;
+    ServiceAccountConnection: Same<
+        W.ServiceAccountConnection,
+        z.infer<typeof import('./api-schemas/service-accounts.js').ServiceAccountConnectionSchema>
+    >;
+    ServiceAccountConnectionArray: Same<
+        W.ServiceAccountConnectionArray,
+        z.infer<typeof import('./api-schemas/service-accounts.js').ServiceAccountConnectionArraySchema>
+    >;
+    CreateServiceAccountConnectionPayload: Same<
+        W.CreateServiceAccountConnectionPayload,
+        z.infer<typeof import('./api-schemas/service-accounts.js').CreateServiceAccountConnectionPayloadSchema>
+    >;
+    UpdateServiceAccountConnectionPayload: Same<
+        W.UpdateServiceAccountConnectionPayload,
+        z.infer<typeof import('./api-schemas/service-accounts.js').UpdateServiceAccountConnectionPayloadSchema>
+    >;
     ManagedSharePointLibrary: Same<
         W.ManagedSharePointLibrary,
         z.infer<typeof import('./api-schemas/sharepoint-libraries.js').ManagedSharePointLibrarySchema>
@@ -13426,6 +13462,42 @@ interface Checks {
         W.ApiComponentTypes['OntologySummaryResponse'],
         z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryResponseSchema>
     >;
+    'component:ServiceAccountAccess': Same<
+        W.ApiComponentTypes['ServiceAccountAccess'],
+        z.infer<typeof import('./api-schemas/service-accounts.js').ServiceAccountAccessSchema>
+    >;
+    'component:ServiceAccount': Same<
+        W.ApiComponentTypes['ServiceAccount'],
+        z.infer<typeof import('./api-schemas/service-accounts.js').ServiceAccountSchema>
+    >;
+    'component:ServiceAccountArray': Same<
+        W.ApiComponentTypes['ServiceAccountArray'],
+        z.infer<typeof import('./api-schemas/service-accounts.js').ServiceAccountArraySchema>
+    >;
+    'component:CreateServiceAccountPayload': Same<
+        W.ApiComponentTypes['CreateServiceAccountPayload'],
+        z.infer<typeof import('./api-schemas/service-accounts.js').CreateServiceAccountPayloadSchema>
+    >;
+    'component:UpdateServiceAccountPayload': Same<
+        W.ApiComponentTypes['UpdateServiceAccountPayload'],
+        z.infer<typeof import('./api-schemas/service-accounts.js').UpdateServiceAccountPayloadSchema>
+    >;
+    'component:ServiceAccountConnection': Same<
+        W.ApiComponentTypes['ServiceAccountConnection'],
+        z.infer<typeof import('./api-schemas/service-accounts.js').ServiceAccountConnectionSchema>
+    >;
+    'component:ServiceAccountConnectionArray': Same<
+        W.ApiComponentTypes['ServiceAccountConnectionArray'],
+        z.infer<typeof import('./api-schemas/service-accounts.js').ServiceAccountConnectionArraySchema>
+    >;
+    'component:CreateServiceAccountConnectionPayload': Same<
+        W.ApiComponentTypes['CreateServiceAccountConnectionPayload'],
+        z.infer<typeof import('./api-schemas/service-accounts.js').CreateServiceAccountConnectionPayloadSchema>
+    >;
+    'component:UpdateServiceAccountConnectionPayload': Same<
+        W.ApiComponentTypes['UpdateServiceAccountConnectionPayload'],
+        z.infer<typeof import('./api-schemas/service-accounts.js').UpdateServiceAccountConnectionPayloadSchema>
+    >;
     // A group the registry parse missed would leave its components out of `ApiComponentTypes`.
     'component-names': Same<keyof W.ApiComponentTypes, ApiComponentName>;
 }
@@ -14494,6 +14566,15 @@ const checks: Checks = {
     CreateSecretRequest: true,
     UpdateSecretRequest: true,
     DeleteSecretResponse: true,
+    ServiceAccountAccess: true,
+    ServiceAccount: true,
+    ServiceAccountArray: true,
+    CreateServiceAccountPayload: true,
+    UpdateServiceAccountPayload: true,
+    ServiceAccountConnection: true,
+    ServiceAccountConnectionArray: true,
+    CreateServiceAccountConnectionPayload: true,
+    UpdateServiceAccountConnectionPayload: true,
     ManagedSharePointLibrary: true,
     SharePointLibraryPathParams: true,
     ApproveSharePointLibraryPayload: true,
@@ -16944,11 +17025,20 @@ const checks: Checks = {
     'component:OntologySummaryType': true,
     'component:OntologySummaryClassification': true,
     'component:OntologySummaryResponse': true,
+    'component:ServiceAccountAccess': true,
+    'component:ServiceAccount': true,
+    'component:ServiceAccountArray': true,
+    'component:CreateServiceAccountPayload': true,
+    'component:UpdateServiceAccountPayload': true,
+    'component:ServiceAccountConnection': true,
+    'component:ServiceAccountConnectionArray': true,
+    'component:CreateServiceAccountConnectionPayload': true,
+    'component:UpdateServiceAccountConnectionPayload': true,
     'component-names': true,
 };
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3514);
+        expect(Object.keys(checks)).toHaveLength(3532);
     });
 });

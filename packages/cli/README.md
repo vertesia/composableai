@@ -178,6 +178,21 @@ continue it: start it without `--from`.
 readable lines in a terminal: what the result means and what to do next. Piped or redirected, or with `--json`, stdout
 is only the JSON, so scripts can read it with tools such as `jq`, and the readable lines go to stderr.
 
+## Service accounts
+
+A service account is the identity of a service that calls the API as itself, with no user. An organization administrator
+creates it in Studio, with the projects it reaches and a connection to the service's own identity provider. The CLI shows
+them:
+
+```bash
+vertesia service-accounts list
+vertesia service-accounts get <service-account-id>
+vertesia service-accounts connections <service-account-id>
+```
+
+The service signs in with `vertesia oidc-federation exchange`, without `--scope` or a client: its access is the one of the
+service account.
+
 ## OIDC federation
 
 Account administrators can manage trust policies for users already provisioned through SCIM:

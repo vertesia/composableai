@@ -1,4 +1,5 @@
-import { type ApiKey, PrincipalType, type User, type UserGroup } from '@vertesia/common';
+import type { VertesiaClient } from '@vertesia/client';
+import { type ApiKey, PrincipalType, type ServiceAccount, type User, type UserGroup } from '@vertesia/common';
 import { Avatar, CloudIcon, errorMessage, SvgAvatar, Table, useFetch, VTooltip } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
@@ -8,9 +9,14 @@ import type { ReactNode } from 'react';
 const USER_CACHE: Record<string, Promise<User>> = {};
 const GROUP_CACHE: Record<string, Promise<UserGroup>> = {};
 const APIKEY_CACHE: Record<string, Promise<ApiKey>> = {};
+const SERVICE_ACCOUNT_CACHE: Record<string, Promise<ServiceAccount | undefined>> = {};
 
 function isNotFoundError(error: unknown) {
     return typeof error === 'object' && error !== null && 'status' in error && error.status === 404;
+}
+
+function isForbiddenError(error: unknown) {
+    return typeof error === 'object' && error !== null && 'status' in error && error.status === 403;
 }
 
 function cachedFetch<T>(cache: Record<string, Promise<T>>, key: string, fetcher: () => Promise<T>): Promise<T> {
@@ -65,6 +71,34 @@ export function useFetchApiKeyInfo(keyId: string) {
         deps: [keyId],
         condition: () => !!keyId,
     });
+}
+
+/** A service account of the organization, or undefined: only administrators may read one, and a deleted one is gone. */
+async function findServiceAccount(client: VertesiaClient, id: string): Promise<ServiceAccount | undefined> {
+    try {
+        return await client.serviceAccounts.retrieve(id);
+    } catch (error: unknown) {
+        if (isNotFoundError(error) || isForbiddenError(error)) return undefined;
+        throw error;
+    }
+}
+
+/** Fetch a service account of the organization. Without `data`, show the ID. */
+export function useFetchServiceAccountInfo(serviceAccountId: string) {
+    const { client } = useUserSession();
+
+    return useFetch(
+        () => cachedFetch(SERVICE_ACCOUNT_CACHE, serviceAccountId, () => findServiceAccount(client, serviceAccountId)),
+        {
+            deps: [serviceAccountId],
+            condition: () => !!serviceAccountId,
+        },
+    );
+}
+
+/** Whether the ID is the one of a record: a service of the platform has a name there. */
+function hasServiceAccountRecord(id: string): boolean {
+    return /^[a-f0-9]{24}$/.test(id);
 }
 
 function AvatarPlaceholder() {
@@ -130,8 +164,14 @@ function ProjectMembersAvatar({ showTitle = false, size = 'md' }: InfoProps) {
 }
 interface ServiceInfoProps extends InfoProps {
     accountId: string;
+    name?: string;
 }
-function ServiceAccountAvatar({ accountId, showTitle = false, size = 'md' }: ServiceInfoProps) {
+function FetchedServiceAccountAvatar(props: ServiceInfoProps) {
+    const { data } = useFetchServiceAccountInfo(props.accountId);
+    return <ServiceAccountAvatar {...props} name={data?.name} />;
+}
+
+function ServiceAccountAvatar({ accountId, name, showTitle = false, size = 'md' }: ServiceInfoProps) {
     const { t } = useUITranslation();
     const description = (
         <>
@@ -143,12 +183,12 @@ function ServiceAccountAvatar({ accountId, showTitle = false, size = 'md' }: Ser
     );
 
     return (
-        <UserPopoverPanel title={t('user.serviceAccount')} description={description}>
+        <UserPopoverPanel title={name ?? t('user.serviceAccount')} description={description}>
             <div className="flex flex-row items-center gap-2">
                 <CloudAvatar size={size} color="bg-attention text-attention" />
                 {showTitle && (
                     <div className="text-sm font-semibold truncate">
-                        {t('user.serviceAccount')} : ~{accountId.slice(-6)}
+                        {name ?? `${t('user.serviceAccount')} : ~${accountId.slice(-6)}`}
                     </div>
                 )}
             </div>
@@ -346,8 +386,11 @@ export function UserInfo({ userRef, showTitle = false, size = 'md' }: UserInfoPr
         case 'system':
             return <SystemAvatar showTitle={showTitle} size={size} />;
 
-        case PrincipalType.ServiceAccount:
-            return <ServiceAccountAvatar accountId={parts.slice(1).join(':')} showTitle={showTitle} size={size} />;
+        case PrincipalType.ServiceAccount: {
+            const id = parts.slice(1).join(':');
+            const ServiceAvatar = hasServiceAccountRecord(id) ? FetchedServiceAccountAvatar : ServiceAccountAvatar;
+            return <ServiceAvatar key={id} accountId={id} showTitle={showTitle} size={size} />;
+        }
 
         case PrincipalType.Agent: {
             // Parse agent format: agent:accountId:projectId:timestamp[:on_behalf_type:on_behalf_id]
@@ -449,6 +492,10 @@ export function UserName({ userRef, isMe = false }: { userRef: string; isMe?: bo
         case PrincipalType.ApiKey:
             return <FetchedApiKeyName key={rest[0]} keyId={rest[0]} toLabel={toLabel} />;
         case PrincipalType.ServiceAccount:
+            if (hasServiceAccountRecord(rest[0])) {
+                return <FetchedServiceAccountName key={rest[0]} id={rest[0]} toLabel={toLabel} />;
+            }
+            return toLabel(`${t('user.serviceAccount')} ~${rest.join(':').slice(-6)}`);
         case PrincipalType.Agent:
             return toLabel(`${t('user.serviceAccount')} ~${rest.join(':').slice(-6)}`);
         case 'system':
@@ -471,6 +518,12 @@ function FetchedApiKeyName({ keyId, toLabel }: { keyId: string; toLabel: (name: 
     const { t } = useUITranslation();
     const { data, error } = useFetchApiKeyInfo(keyId);
     return toLabel(data?.name || (error ? t('user.unknownUser') : '…'));
+}
+
+function FetchedServiceAccountName({ id, toLabel }: { id: string; toLabel: (name: string) => string }) {
+    const { t } = useUITranslation();
+    const { data } = useFetchServiceAccountInfo(id);
+    return toLabel(data?.name ?? `${t('user.serviceAccount')} ~${id.slice(-6)}`);
 }
 
 interface UnknownAvatarProps extends InfoProps {

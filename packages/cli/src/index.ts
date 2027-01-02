@@ -41,6 +41,7 @@ import { registerRecordsCommand } from './records/index.js';
 import runInteraction from './run/index.js';
 import { registerRunsCommand } from './runs/index.js';
 import { registerSchedulesCommand } from './schedules/index.js';
+import { registerServiceAccountsCommand } from './service-accounts/index.js';
 import { registerSharePointLibrariesCommand } from './sharepoint-libraries/index.js';
 import { registerSharePointOnboardingCommand } from './sharepoint-onboarding/index.js';
 import { errorMessage, getBooleanOption, hasStatus } from './utils/options.js';
@@ -158,6 +159,7 @@ registerEnvsCommand(program);
 registerInferenceProfilesCommand(program);
 registerNotificationSigningCommand(program);
 registerOidcFederationCommand(program);
+registerServiceAccountsCommand(program);
 registerSharePointLibrariesCommand(program);
 registerSharePointOnboardingCommand(program);
 program

@@ -893,6 +893,17 @@ import * as RecordsSchemas from './records.js';
 import * as RunBudgetSchemas from './run-budget.js';
 import * as ScheduleSchemas from './schedules.js';
 import * as SecretSchemas from './secrets.js';
+import {
+    CreateServiceAccountConnectionPayloadSchema,
+    CreateServiceAccountPayloadSchema,
+    ServiceAccountAccessSchema,
+    ServiceAccountArraySchema,
+    ServiceAccountConnectionArraySchema,
+    ServiceAccountConnectionSchema,
+    ServiceAccountSchema,
+    UpdateServiceAccountConnectionPayloadSchema,
+    UpdateServiceAccountPayloadSchema,
+} from './service-accounts.js';
 import * as SharePointLibrarySchemas from './sharepoint-libraries.js';
 import * as SharePointEntry from './sharepoint-onboarding.js';
 import {
@@ -3107,6 +3118,19 @@ const ONTOLOGY_SCHEMAS = {
     OntologySummaryClassification: OntologySchemas.OntologySummaryClassificationSchema,
     OntologySummaryResponse: OntologySchemas.OntologySummaryResponseSchema,
 } as const;
+/** The identities of services that call the API as themselves, and how they sign in. */
+const SERVICE_ACCOUNT_SCHEMAS = {
+    ServiceAccountAccess: ServiceAccountAccessSchema,
+    ServiceAccount: ServiceAccountSchema,
+    ServiceAccountArray: ServiceAccountArraySchema,
+    CreateServiceAccountPayload: CreateServiceAccountPayloadSchema,
+    UpdateServiceAccountPayload: UpdateServiceAccountPayloadSchema,
+    ServiceAccountConnection: ServiceAccountConnectionSchema,
+    ServiceAccountConnectionArray: ServiceAccountConnectionArraySchema,
+    CreateServiceAccountConnectionPayload: CreateServiceAccountConnectionPayloadSchema,
+    UpdateServiceAccountConnectionPayload: UpdateServiceAccountConnectionPayloadSchema,
+} as const satisfies Record<string, z.ZodType>;
+
 const API_SCHEMA_GROUPS = [
     WORKFLOW_USAGE_SCHEMAS,
     ONTOLOGY_SCHEMAS,
@@ -3117,6 +3141,7 @@ const API_SCHEMA_GROUPS = [
     IAM_AND_ACCOUNT_SCHEMAS,
     PROJECT_AND_APP_SCHEMAS,
     OAUTH_SCHEMAS,
+    SERVICE_ACCOUNT_SCHEMAS,
     ENVIRONMENT_SCHEMAS,
     LLM_COMPLETION_SCHEMAS,
     INTERACTION_SCHEMAS,
@@ -3331,6 +3356,12 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'IntakeMediaAnalysisOverrides',
     'OidcFederationConnectionPayload',
     'OidcFederationConnection',
+    'ServiceAccount',
+    'CreateServiceAccountPayload',
+    'UpdateServiceAccountPayload',
+    'ServiceAccountConnection',
+    'CreateServiceAccountConnectionPayload',
+    'UpdateServiceAccountConnectionPayload',
     'OAuthTokenExchangeRequest',
     'OAuthTokenExchangeResponse',
     'UpdateInteractionConfigurationPayload',
