@@ -129,6 +129,8 @@ export enum AccessControlPrincipalType {
     user = 'user',
     group = 'group',
     apikey = 'apikey',
+    /** A service account of the organization. Only for an installed app, with the role `app_member`. */
+    service_account = 'service_account',
     /** Dynamic principal matching by user/group properties at token time. */
     principal_set = 'principal_set',
 }

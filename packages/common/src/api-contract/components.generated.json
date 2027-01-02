@@ -2465,6 +2465,7 @@
       "user",
       "group",
       "apikey",
+      "service_account",
       "principal_set"
     ]
   },
@@ -11778,9 +11779,14 @@
   "ServiceAccountAccess": {
     "type": "string",
     "enum": [
-      "run_operator"
+      "run_operator",
+      "reader",
+      "consumer",
+      "executor",
+      "developer",
+      "manager"
     ],
-    "description": "What a service account may do in its projects. `run_operator` reads and stops agent runs, private ones included, and nothing else."
+    "description": "What a service account may do in its projects. `run_operator` reads and stops agent runs, private ones included, and nothing else. The others are project roles: it can do what the role allows, except manage API keys, event subscriptions, schedules, content sources and project settings."
   },
   "ServiceAccount": {
     "type": "object",
@@ -11817,7 +11823,7 @@
           "active",
           "disabled"
         ],
-        "description": "A disabled service account gets no token. The tokens it has end within 5 minutes."
+        "description": "A disabled service account gets no token, and the work it started is stopped. The tokens it has end within 5 minutes."
       },
       "id": {
         "type": "string",
@@ -11827,6 +11833,13 @@
       "account_id": {
         "type": "string",
         "pattern": "^[a-fA-F0-9]{24}$"
+      },
+      "permissions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What it holds in its projects: the permissions of its role when it was last saved. A permission added to the role later needs another save."
       },
       "created_by": {
         "type": "string"
@@ -11851,6 +11864,7 @@
       "status",
       "id",
       "account_id",
+      "permissions",
       "created_by",
       "updated_by",
       "created_at",
@@ -11939,7 +11953,7 @@
           "active",
           "disabled"
         ],
-        "description": "A disabled service account gets no token. The tokens it has end within 5 minutes."
+        "description": "A disabled service account gets no token, and the work it started is stopped. The tokens it has end within 5 minutes."
       }
     },
     "required": [

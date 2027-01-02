@@ -17,7 +17,10 @@ export function registerIamCommand(program: Command) {
     iam.command('create')
         .description('Create an access control entry')
         .requiredOption('--principal <value>', 'Principal ID or display name (for principal_set)')
-        .requiredOption('--principal-type <type>', 'Principal type: user, group, apikey, principal_set')
+        .requiredOption(
+            '--principal-type <type>',
+            'Principal type: user, group, apikey, service_account, principal_set',
+        )
         .requiredOption('--resource <value>', 'Resource ID or display name (for content_set)')
         .requiredOption('--resource-type <type>', 'Resource type: project, account, application, content_set')
         .requiredOption('--role <role>', 'Role: owner, admin, developer, reader, member, etc.')

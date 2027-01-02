@@ -90,12 +90,19 @@ describe('UserInfo', () => {
         expect(retrieveServiceAccount).toHaveBeenCalledTimes(1);
     });
 
-    it('asks for no record of a service of the platform', () => {
+    it('shows the whole ID of a service that has no record, and asks for none', () => {
         render(
             <I18nProvider lng="en">
                 <UserInfo userRef="service_account:workflow-worker" showTitle />
+                <p>
+                    <UserName userRef="service_account:workflow-worker" />
+                </p>
+                <UserInfo userRef="service_account:service_account:a:p:1700000000" showTitle />
             </I18nProvider>,
         );
+        screen.getByText('Service Account : workflow-worker');
+        screen.getByText('Service Account workflow-worker');
+        screen.getByText('Service Account : ~000000');
         expect(retrieveServiceAccount).not.toHaveBeenCalled();
     });
 

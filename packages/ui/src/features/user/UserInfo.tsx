@@ -101,6 +101,11 @@ function hasServiceAccountRecord(id: string): boolean {
     return /^[a-f0-9]{24}$/.test(id);
 }
 
+/** An ID to show in place of a name: whole when somebody chose it, else the end of a generated one. */
+function serviceAccountIdLabel(id: string): string {
+    return hasServiceAccountRecord(id) || id.includes(':') ? `~${id.slice(-6)}` : id;
+}
+
 function AvatarPlaceholder() {
     return <div className="size-8" />;
 }
@@ -188,7 +193,7 @@ function ServiceAccountAvatar({ accountId, name, showTitle = false, size = 'md' 
                 <CloudAvatar size={size} color="bg-attention text-attention" />
                 {showTitle && (
                     <div className="text-sm font-semibold truncate">
-                        {name ?? `${t('user.serviceAccount')} : ~${accountId.slice(-6)}`}
+                        {name ?? `${t('user.serviceAccount')} : ${serviceAccountIdLabel(accountId)}`}
                     </div>
                 )}
             </div>
@@ -495,7 +500,7 @@ export function UserName({ userRef, isMe = false }: { userRef: string; isMe?: bo
             if (hasServiceAccountRecord(rest[0])) {
                 return <FetchedServiceAccountName key={rest[0]} id={rest[0]} toLabel={toLabel} />;
             }
-            return toLabel(`${t('user.serviceAccount')} ~${rest.join(':').slice(-6)}`);
+            return toLabel(`${t('user.serviceAccount')} ${serviceAccountIdLabel(rest.join(':'))}`);
         case PrincipalType.Agent:
             return toLabel(`${t('user.serviceAccount')} ~${rest.join(':').slice(-6)}`);
         case 'system':
