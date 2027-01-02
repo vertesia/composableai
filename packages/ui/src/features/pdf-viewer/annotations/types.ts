@@ -272,6 +272,8 @@ export interface PdfRedactions {
      * It is called again with the same ones until they are.
      */
     onPagesSeen?: (pages: number[]) => void;
+    /** Called once the user sees marks, and again when it is another function. Not while the annotations are hidden. */
+    onMarksShown?: () => void;
     /** Gives the user the log of the marks and of their decisions, as a file. */
     onDownloadLog?: () => Promise<unknown>;
 }
@@ -289,6 +291,8 @@ export interface PdfAnnotations {
     madePdf?: { source: string; etag?: string };
     /** Lets the user show and hide the annotations with their tools. Without it, they are always there. */
     visibility?: { isShown: boolean; onChange: (isShown: boolean) => void };
+    /** The user gets no list of them next to the pages, such as when the host asks about a single one. */
+    withoutList?: boolean;
     /** Whether the user can add one. */
     canAdd: boolean;
     /** With it, the user can mark what to redact. */
@@ -324,6 +328,11 @@ export interface PdfAnnotations {
     onExport?: () => Promise<unknown>;
     /** Adds those of a file, for a document of `pageCount` pages. */
     onImport?: (file: File, pageCount: number) => Promise<PdfAnnotationImport>;
+    /**
+     * Called with the pages that were in view for a moment, again and again while they are. With it,
+     * `redactions.onPagesSeen` is not called.
+     */
+    onPagesShown?: (pages: number[]) => void;
     /** An annotation to open, as from a link: every new object opens it again. */
     opened?: { id: string };
     /** Called when the user starts and stops drawing or writing, so that the host can hold back a reload. */

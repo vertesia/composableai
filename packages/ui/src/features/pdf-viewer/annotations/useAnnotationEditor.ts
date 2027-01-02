@@ -186,7 +186,7 @@ export function useAnnotationEditor(
     // Who asked for the annotations wants to read them: the list opens with them.
     const [isListWanted, setIsListOpen] = useState(annotations?.visibility?.isShown ?? false);
     const isShown = annotations?.visibility?.isShown ?? true;
-    const isListOpen = isShown && isListWanted;
+    const isListOpen = isShown && isListWanted && !annotations?.withoutList;
     const [showsResolved, setShowsResolved] = useState(false);
     /** What the user looks for among the annotations, not among the redaction marks: these are always on their page. */
     const [filter, setFilter] = useState(NO_FILTER);
