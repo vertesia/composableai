@@ -1261,6 +1261,7 @@
     "pdf.replyCount_other": "{{count}} réponses",
     "pdf.replyDeleted": "Réponse supprimée",
     "pdf.replyNotSaved": "La réponse n'a pas été enregistrée",
+    "pdf.videoViewer": "Visionneuse de vidéos",
     "pdf.writeReply": "Écrire une réponse",
     "pdf.resolve": "Résoudre",
     "pdf.resolved": "Résolu",

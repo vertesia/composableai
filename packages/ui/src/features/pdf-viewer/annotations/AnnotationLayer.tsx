@@ -6,6 +6,7 @@ import {
     pdfRectToDisplayed,
     pdfToDisplayed,
 } from '@vertesia/common';
+import { cn } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import {
     type CSSProperties,
@@ -83,10 +84,12 @@ interface AnnotationLayerProps {
     rotation: PdfViewRotation;
     /** Its width on the screen, in CSS pixels. */
     pageWidth: number;
+    /** Its place in the element around it, in CSS pixels. All of that element when absent. */
+    box?: { left: number; top: number; width: number; height: number };
 }
 
 /** The annotations of a page, drawn over it, and what a tool needs to draw there. */
-export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWidth }: AnnotationLayerProps) {
+export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWidth, box }: AnnotationLayerProps) {
     const layerRef = useRef<HTMLDivElement>(null);
     const turned = useMemo(() => turnPage(geometry, rotation), [geometry, rotation]);
     const { width, height } = pdfDisplayedSize(turned);
@@ -107,7 +110,7 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
     const drawn = editor.drawn.filter(({ page }) => page === pageNumber);
     const unsaved = [...editor.saving, ...(editor.draft ? [editor.draft] : [])].filter(
         (drawing): drawing is PdfAnnotationDrawing & { shape: PdfAnnotationShape } =>
-            drawing.page === pageNumber && drawing.shape.type !== 'moment',
+            drawing.page === pageNumber && drawing.shape.type !== 'moment' && editor.isOnScreen(drawing),
     );
     const selected = drawn.find(({ id }) => id === selectedId);
 
@@ -120,7 +123,7 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
     });
 
     return (
-        <div ref={layerRef} className="pointer-events-none absolute inset-0">
+        <div ref={layerRef} className={cn('pointer-events-none absolute', !box && 'inset-0')} style={box}>
             {/* The list of annotations says the same to screen readers, and does all that can be done here. */}
             {[true, false].map((isHighlight) => (
                 <svg

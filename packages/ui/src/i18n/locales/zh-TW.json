@@ -1253,6 +1253,7 @@
     "pdf.replyCount_other": "{{count}} 則回覆",
     "pdf.replyDeleted": "已刪除回覆",
     "pdf.replyNotSaved": "回覆未儲存",
+    "pdf.videoViewer": "影片檢視器",
     "pdf.writeReply": "撰寫回覆",
     "pdf.resolve": "解決",
     "pdf.resolved": "已解決",

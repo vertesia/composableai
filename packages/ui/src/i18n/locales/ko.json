@@ -1253,6 +1253,7 @@
     "pdf.replyCount_other": "답글 {{count}}개",
     "pdf.replyDeleted": "답글을 삭제했습니다",
     "pdf.replyNotSaved": "답글이 저장되지 않았습니다",
+    "pdf.videoViewer": "동영상 뷰어",
     "pdf.writeReply": "답글 작성",
     "pdf.resolve": "해결",
     "pdf.resolved": "해결됨",

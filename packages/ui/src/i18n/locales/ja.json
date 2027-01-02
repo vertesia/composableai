@@ -1253,6 +1253,7 @@
     "pdf.replyCount_other": "返信 {{count}} 件",
     "pdf.replyDeleted": "返信を削除しました",
     "pdf.replyNotSaved": "返信は保存されませんでした",
+    "pdf.videoViewer": "動画ビューアー",
     "pdf.writeReply": "返信を入力",
     "pdf.resolve": "解決",
     "pdf.resolved": "解決済み",

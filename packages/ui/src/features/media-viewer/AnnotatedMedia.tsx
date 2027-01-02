@@ -1,23 +1,34 @@
-import { Button, cn } from '@vertesia/ui/core';
+import { Button, cn, useFullscreenLayer } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { MessageSquarePlus } from 'lucide-react';
-import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { Maximize2, MessageSquarePlus, X } from 'lucide-react';
+import { type MouseEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AnnotationLayer } from '../pdf-viewer/annotations/AnnotationLayer.js';
 import { AnnotationLayout } from '../pdf-viewer/annotations/AnnotationLayout.js';
 import { useAnnotationName } from '../pdf-viewer/annotations/AnnotationParts.js';
 import {
     AnnotationListButton,
     AnnotationStatus,
+    AnnotationToolbar,
     AnnotationVisibilityButton,
 } from '../pdf-viewer/annotations/AnnotationToolbar.js';
+import { PictureContext, pictureGeometry } from '../pdf-viewer/annotations/picture.js';
 import { PlayerContext, roundTime } from '../pdf-viewer/annotations/time.js';
 import type { PdfAnnotation, PdfAnnotations } from '../pdf-viewer/annotations/types.js';
 import {
     type AnnotationEditor,
     DEFAULT_COLORS,
+    type PicturesInTime,
     useAnnotationEditor,
 } from '../pdf-viewer/annotations/useAnnotationEditor.js';
 import { formatDuration } from './formats.js';
+import { isSameTime, seek, usePictureBox, usePictureTime } from './usePlayerPicture.js';
+
+/**
+ * The height of the controls of the browser at the bottom of a video, in CSS pixels (chosen: a little more than in
+ * Chrome, whose are the highest). A click there is for them, also on a drawing.
+ */
+const CONTROLS_HEIGHT = 80;
 
 /** What a player needs to be shown with annotations. */
 export interface MediaAnnotationProps {
@@ -32,24 +43,51 @@ export interface MediaAnnotationProps {
 
 interface AnnotatedMediaProps extends MediaAnnotationProps {
     playerRef: RefObject<HTMLMediaElement | null>;
-    /** Of the player: whether it takes the height that there is, as a picture does. */
-    isTall?: boolean;
+    /** Whether it is a video: it takes the height that there is, and its pictures can be drawn on. */
+    isVideo?: boolean;
     className?: string;
     /** The player. */
     children: ReactNode;
 }
 
-/** A player with the comments on its moments and parts: in a list beside it, and on a line of time below it. */
+/**
+ * A player with the comments on its moments and parts: in a list beside it, and on a line of time below it. What is drawn
+ * on a picture of a video is over it while the player is stopped there.
+ */
 export function AnnotatedMedia({
     annotations,
     headerContainer,
     playerRef,
-    isTall,
+    isVideo = false,
     className,
     children,
 }: AnnotatedMediaProps) {
+    const { t } = useUITranslation();
     const rootRef = useRef<HTMLDivElement>(null);
-    const editor = useAnnotationEditor(annotations, rootRef, rootRef, headerContainer);
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const fullscreenButtonRef = useRef<HTMLButtonElement>(null);
+    const layerProps = useFullscreenLayer(rootRef, {
+        label: t('pdf.videoViewer'),
+        isOpen: isFullscreen,
+        onClose: () => setIsFullscreen(false),
+        returnFocusRef: fullscreenButtonRef,
+    });
+    const header = isFullscreen ? undefined : headerContainer;
+
+    const picture = usePictureBox(playerRef, isVideo && annotations !== undefined);
+    const { width = 0, height = 0, box } = picture ?? {};
+    const geometry = useMemo(() => pictureGeometry({ width, height }), [width, height]);
+    const { stopAt, isStoppedAt } = usePictureTime(playerRef, isVideo && annotations !== undefined);
+    /** Of the picture that is drawn on, while a tool is on. */
+    const drawingTime = useRef(0);
+    const inTime: PicturesInTime = {
+        isShown: useMemo(() => (time) => time !== undefined && isStoppedAt(time.start), [isStoppedAt]),
+        onStart: (annotation) => {
+            drawingTime.current = stopAt(annotation?.time?.start);
+        },
+        getTime: () => ({ start: drawingTime.current }),
+    };
+    const editor = useAnnotationEditor(annotations, rootRef, rootRef, header, isVideo ? inTime : undefined);
     const player = useMemo(() => ({ getTime: () => roundTime(playerRef.current?.currentTime ?? 0) }), [playerRef]);
 
     const { revealCount } = editor;
@@ -60,34 +98,118 @@ export function AnnotatedMedia({
         const { time, isOnEarlierFile } = revealedRef.current ?? {};
         if (revealCount === 0 || !time || isOnEarlierFile || !playerRef.current) return;
         playerRef.current.pause();
-        playerRef.current.currentTime = time.start;
+        seek(playerRef.current, time.start);
     }, [revealCount, playerRef]);
+
+    // What is drawn belongs to the picture that it was started on: it is saved there when another one comes.
+    const { tool } = editor;
+    const finishRef = useRef(editor.finish);
+    finishRef.current = editor.finish;
+    useEffect(() => {
+        const player = playerRef.current;
+        if (!tool || !player) return;
+        const onPlay = () => finishRef.current();
+        const onSeeking = () => !isSameTime(player.currentTime, drawingTime.current) && finishRef.current();
+        player.addEventListener('play', onPlay);
+        player.addEventListener('seeking', onSeeking);
+        return () => {
+            player.removeEventListener('play', onPlay);
+            player.removeEventListener('seeking', onSeeking);
+        };
+    }, [tool, playerRef]);
+
+    /** A click on a drawing selects it, instead of what the browser does: it plays the video, or fills the screen. */
+    const onPictureClick = (event: MouseEvent) => {
+        const { target, clientX: x, clientY: y } = event;
+        if (editor.tool || !editor.isShown || !editor.annotationAt(1, x, y)) return;
+        const isOnControls =
+            target === playerRef.current && y > playerRef.current.getBoundingClientRect().bottom - CONTROLS_HEIGHT;
+        if (isOnControls) return;
+        event.preventDefault();
+        if (event.type === 'click') editor.clickPage(1, x, y, event.detail);
+    };
 
     const buttons = annotations && (
         <div className="flex flex-auto items-center justify-end gap-x-0.5">
             {annotations.visibility && <AnnotationVisibilityButton editor={editor} />}
             {editor.isShown && <AnnotationListButton editor={editor} />}
+            {isVideo && editor.isShown && !isFullscreen && (
+                <Button
+                    ref={fullscreenButtonRef}
+                    variant="ghost"
+                    size="xs"
+                    title={t('pdf.fullscreen')}
+                    tooltipPlacement="bottom"
+                    onClick={() => setIsFullscreen(true)}
+                >
+                    <Maximize2 />
+                </Button>
+            )}
+            {isFullscreen && (
+                <Button
+                    variant="ghost"
+                    size="xs"
+                    title={t('pdf.closeFullscreen')}
+                    onClick={() => setIsFullscreen(false)}
+                >
+                    <X />
+                </Button>
+            )}
         </div>
     );
-    return (
+    const hasTools = picture !== undefined && annotations !== undefined && editor.isShown;
+    const content = (
         <PlayerContext.Provider value={player}>
-            <div ref={rootRef} className={cn('flex flex-col', className)}>
-                {headerContainer === undefined ? buttons : headerContainer && createPortal(buttons, headerContainer)}
+            <div
+                ref={rootRef}
+                {...layerProps}
+                className={cn(
+                    'flex flex-col',
+                    isFullscreen ? 'fixed inset-0 z-50 overflow-hidden bg-background outline-none' : className,
+                )}
+            >
+                {header === undefined ? buttons : header && createPortal(buttons, header)}
                 <AnnotationLayout
                     editor={editor}
                     // It has one. Where the comment is in time is shown by the effect above.
                     onShowPage={() => {}}
                     currentPage={1}
-                    className="flex flex-col"
+                    className={
+                        isVideo
+                            ? 'relative grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto_auto] bg-background'
+                            : 'flex flex-col'
+                    }
                     listClassName="bg-muted"
                 >
-                    <div className={isTall ? 'min-h-0 flex-1' : 'shrink-0'}>{children}</div>
+                    {hasTools && <AnnotationToolbar editor={editor} currentPage={1} />}
+                    <div
+                        // Where the left of a picture is must not depend on the language of the page.
+                        dir={isVideo ? 'ltr' : undefined}
+                        className={isVideo ? 'relative col-start-2 row-start-1 bg-black' : 'shrink-0'}
+                        // A shortcut for the mouse: the list does the same.
+                        onClickCapture={onPictureClick}
+                        onDoubleClickCapture={onPictureClick}
+                    >
+                        {children}
+                        {hasTools && box && (
+                            <AnnotationLayer
+                                editor={editor}
+                                pageNumber={1}
+                                geometry={geometry}
+                                rotation={0}
+                                pageWidth={box.width}
+                                box={box}
+                            />
+                        )}
+                    </div>
                     {annotations && editor.isShown && <TimeLine editor={editor} playerRef={playerRef} />}
                 </AnnotationLayout>
-                <AnnotationStatus editor={editor} />
+                {/* The tools have one. */}
+                {!hasTools && <AnnotationStatus editor={editor} />}
             </div>
         </PlayerContext.Provider>
     );
+    return <PictureContext.Provider value={isVideo}>{content}</PictureContext.Provider>;
 }
 
 type TimedAnnotation = PdfAnnotation & { time: NonNullable<PdfAnnotation['time']> };
@@ -117,7 +239,7 @@ function TimeLine({ editor, playerRef }: { editor: AnnotationEditor; playerRef: 
     const items = editor.shown.filter(isTimed).sort((a, b) => a.time.start - b.time.start);
     const placeOf = (seconds: number) => `${Math.min(1, seconds / duration) * 100}%`;
     return (
-        <div className="flex shrink-0 items-center gap-2 bg-muted px-2 py-1">
+        <div className="col-span-full row-start-3 flex shrink-0 items-center gap-2 bg-muted px-2 py-1">
             {editor.annotations?.canAdd && (
                 <Button
                     variant="outline"
