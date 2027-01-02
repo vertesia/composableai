@@ -1083,8 +1083,12 @@ function DataPanelContent({
                     <div
                         ref={videoViewRef}
                         // Black around the picture, as a player shows it, in both themes: no theme token is black in
-                        // both, so the one fixed colour of the viewer.
-                        className={currentPanel === PanelView.Video ? 'size-full overflow-hidden bg-black' : 'hidden'}
+                        // both, so the one fixed colour of the viewer. Not with the comments: the controls are then below.
+                        className={
+                            currentPanel === PanelView.Video
+                                ? `size-full overflow-hidden ${showsComments ? '' : 'bg-black'}`
+                                : 'hidden'
+                        }
                     >
                         <VideoPanel
                             object={object}

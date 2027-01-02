@@ -23,6 +23,7 @@ import {
     AnnotationStatus,
     AnnotationToolbar,
     AnnotationVisibilityButton,
+    DraftsButton,
 } from '../pdf-viewer/annotations/AnnotationToolbar.js';
 import { PictureContext } from '../pdf-viewer/annotations/picture.js';
 import { PlayerContext, roundTime } from '../pdf-viewer/annotations/time.js';
@@ -215,6 +216,8 @@ export function AnnotatedMedia({
                     <PlayerFrame
                         playerRef={playerRef}
                         isVideo={isVideo}
+                        // Nothing may cover the picture that is drawn on.
+                        hasControlsBelow={!isVideo || (annotations !== undefined && editor.isShown)}
                         className={isVideo ? 'col-start-2 row-start-1' : 'shrink-0'}
                         isKeyboardTaken={editor.tool !== undefined}
                         pictureProps={{ onKeyDownCapture: onKeyDown, onPointerDown, onClick: onPictureClick }}
@@ -246,7 +249,13 @@ export function AnnotatedMedia({
                         }
                         actions={
                             annotations?.canAdd &&
-                            editor.isShown && <CommentButton editor={editor} playerRef={playerRef} />
+                            editor.isShown && (
+                                <>
+                                    <CommentButton editor={editor} playerRef={playerRef} />
+                                    {/* The tools have it, and a sound has none. */}
+                                    {!hasTools && <DraftsButton editor={editor} />}
+                                </>
+                            )
                         }
                         endActions={header === undefined && buttons}
                         fullscreenButton={
