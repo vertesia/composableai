@@ -35,6 +35,7 @@ vi.mock('./ObjectsActionHooks', () => ({
     }),
 }));
 
+import { ListSelectionAction } from '@vertesia/ui/layout';
 import { ObjectCompanionContext } from '../ObjectCompanionContext';
 import { SelectionBar } from './SelectionBar';
 
@@ -67,6 +68,20 @@ describe('SelectionBar', () => {
         expect(state.addAll).toHaveBeenCalledTimes(1);
         fireEvent.click(screen.getByRole('button', { name: /clear selection/i }));
         expect(state.removeAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the actions of the page before its own', () => {
+        state.selected = new Set(['a', 'b']);
+        const onClick = vi.fn();
+        render(
+            <SelectionBar>
+                <ListSelectionAction onClick={onClick}>Compare</ListSelectionAction>
+            </SelectionBar>,
+        );
+        const names = screen.getAllByRole('button').map((button) => button.textContent);
+        expect(names.indexOf('Compare')).toBe(names.indexOf('Export properties') - 1);
+        fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
+        expect(onClick).toHaveBeenCalledTimes(1);
     });
 
     it('selects all but those that their companion stands for', () => {
