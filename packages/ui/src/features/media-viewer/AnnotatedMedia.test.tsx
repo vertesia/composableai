@@ -21,6 +21,7 @@ vi.mock('@vertesia/ui/session', async (importOriginal) => {
 });
 vi.mock('../user/index.js', () => ({ UserInfo: ({ userRef }: { userRef: string }) => <span>{userRef}</span> }));
 
+import { AudioPanel } from './AudioPanel';
 import { VideoPanel } from './VideoPanel';
 
 const video1 = {
@@ -283,6 +284,36 @@ it('draws on the picture that is shown, and shows it while that one is, also dur
     fireEvent.emptied(video);
     expect(screen.queryByRole('application')).toBeNull();
     expect(drawn()).toBe(false);
+});
+
+it('adds a comment to a sound as a draft, which has no other tools', async () => {
+    const onCreate = vi.fn(async () => 'new');
+    const annotations = { items: [], canAdd: true, onCreate, onPublish: vi.fn() } as unknown as PdfAnnotations;
+    const user = userEvent.setup();
+    renderWithProviders(
+        <ToastProvider>
+            <AudioPanel
+                object={
+                    {
+                        ...video1,
+                        content: { source: 'talk.mp3', type: 'audio/mpeg' },
+                        metadata: { type: 'audio' },
+                    } as ContentObject
+                }
+                annotations={annotations}
+            />
+        </ToastProvider>,
+    );
+    await screen.findByRole('button', { name: 'Add as drafts' });
+    const sound = document.querySelector('audio') as HTMLAudioElement;
+    Object.defineProperty(sound, 'duration', { value: 12, configurable: true });
+    await act(async () => void fireEvent.durationChange(sound));
+    await act(async () => void fireEvent.timeUpdate(sound));
+    await user.click(button('Add as drafts'));
+    await user.click(button('Comment at 0:00'));
+    await user.keyboard('Who speaks?');
+    await user.click(button('Save'));
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ text: 'Who speaks?', isDraft: true }));
 });
 
 it('tells that the file cannot be played', async () => {
