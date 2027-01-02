@@ -203,6 +203,7 @@ export function AnnotationListButton({ editor }: { editor: AnnotationEditor }) {
     // Also while the list is closed: the page does not draw what the filter leaves out.
     const found =
         editor.shown.length < count ? t('pdf.foundCount', { number: editor.shown.length, total: count }) : undefined;
+    if (editor.annotations?.withoutList) return null;
     return (
         <Button
             variant={isListOpen ? 'secondary' : 'ghost'}

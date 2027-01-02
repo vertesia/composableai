@@ -289,6 +289,8 @@ export interface PdfAnnotations {
     madePdf?: { source: string; etag?: string };
     /** Lets the user show and hide the annotations with their tools. Without it, they are always there. */
     visibility?: { isShown: boolean; onChange: (isShown: boolean) => void };
+    /** The user gets no list of them next to the pages, such as when the host asks about a single one. */
+    withoutList?: boolean;
     /** Whether the user can add one. */
     canAdd: boolean;
     /** With it, the user can mark what to redact. */

@@ -1645,6 +1645,13 @@ describe('the annotations of a PDF', () => {
         expect(screen.getByRole('region', { name: 'Annotations' })).toBeTruthy();
     });
 
+    it('opens an annotation without a list when the host wants none', () => {
+        const { onChange } = setupReplies({ opened: { id: 'a2' }, withoutList: true });
+        expect(onChange).toHaveBeenCalledExactlyOnceWith(2);
+        expect(screen.queryByRole('region', { name: 'Annotations' })).toBeNull();
+        expect(screen.queryByRole('button', { name: '4 annotations' })).toBeNull();
+    });
+
     it('shows the annotations and their tools when the user or a link asks for them', async () => {
         const visibility = (isShown: boolean) => ({ isShown, onChange: vi.fn() });
         const hidden = visibility(false);
