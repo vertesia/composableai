@@ -873,6 +873,7 @@
     "pdf.endBeforeStart": "The end must be after the start",
     "pdf.endTime": "End",
     "pdf.endTimePlaceholder": "Optional",
+    "pdf.startAfterEnd": "The recording lasts only {{time}}",
     "pdf.startTime": "Start",
     "pdf.timeInvalid": "Write a time such as 1:02.5",
     "pdf.useCurrentTime": "Use the current time",

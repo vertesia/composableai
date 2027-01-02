@@ -1,7 +1,16 @@
 import { Button, cn, useFullscreenLayer } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { Maximize2, MessageSquarePlus, X } from 'lucide-react';
-import { type MouseEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    type MouseEvent,
+    type ReactNode,
+    type RefObject,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { AnnotationLayer } from '../pdf-viewer/annotations/AnnotationLayer.js';
 import { AnnotationLayout } from '../pdf-viewer/annotations/AnnotationLayout.js';
@@ -81,14 +90,24 @@ export function AnnotatedMedia({
     /** Of the picture that is drawn on, while a tool is on. */
     const drawingTime = useRef(0);
     const inTime: PicturesInTime = {
-        isShown: useMemo(() => (time) => time !== undefined && isStoppedAt(time.start), [isStoppedAt]),
+        isShown: useCallback((time) => time !== undefined && isStoppedAt(time.start), [isStoppedAt]),
         onStart: (annotation) => {
             drawingTime.current = stopAt(annotation?.time?.start);
         },
         getTime: () => ({ start: drawingTime.current }),
     };
     const editor = useAnnotationEditor(annotations, rootRef, rootRef, header, isVideo ? inTime : undefined);
-    const player = useMemo(() => ({ getTime: () => roundTime(playerRef.current?.currentTime ?? 0) }), [playerRef]);
+    const player = useMemo(
+        () => ({
+            getTime: () => roundTime(playerRef.current?.currentTime ?? 0),
+            getDuration: () => {
+                const duration = playerRef.current?.duration;
+                // Some recordings do not tell how long they are.
+                return Number.isFinite(duration) ? duration : undefined;
+            },
+        }),
+        [playerRef],
+    );
 
     const { revealCount } = editor;
     const revealed = annotations?.items.find(({ id }) => id === editor.selectedId);
@@ -168,7 +187,9 @@ export function AnnotatedMedia({
                     isFullscreen ? 'fixed inset-0 z-50 overflow-hidden bg-background outline-none' : className,
                 )}
             >
-                {header === undefined ? buttons : header && createPortal(buttons, header)}
+                {header === undefined
+                    ? buttons && <div className="flex shrink-0 px-2 py-1">{buttons}</div>
+                    : header && createPortal(buttons, header)}
                 <AnnotationLayout
                     editor={editor}
                     // It has one. Where the comment is in time is shown by the effect above.
@@ -278,7 +299,7 @@ function TimeLine({ editor, playerRef }: { editor: AnnotationEditor; playerRef: 
                                         className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full"
                                         style={{
                                             left: placeOf(start),
-                                            width: placeOf(Math.min(end, duration) - start),
+                                            width: placeOf(Math.max(0, Math.min(end, duration) - start)),
                                             backgroundColor: color,
                                         }}
                                     />
@@ -289,7 +310,8 @@ function TimeLine({ editor, playerRef }: { editor: AnnotationEditor; playerRef: 
                                     className="absolute top-0 flex size-6 -translate-x-1/2 items-center justify-center"
                                     style={{ left: placeOf(start) }}
                                     title={text}
-                                    aria-label={nameOf(item)}
+                                    // Two can be at the same time.
+                                    aria-label={[nameOf(item), text].filter(Boolean).join(': ')}
                                     aria-current={isSelected || undefined}
                                     onClick={() => {
                                         editor.setIsListOpen(true);

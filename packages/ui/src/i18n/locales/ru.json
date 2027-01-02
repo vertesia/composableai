@@ -1200,6 +1200,7 @@
     "pdf.endBeforeStart": "Конец должен быть позже начала",
     "pdf.endTime": "Конец",
     "pdf.endTimePlaceholder": "Необязательно",
+    "pdf.startAfterEnd": "Запись длится только {{time}}",
     "pdf.startTime": "Начало",
     "pdf.timeInvalid": "Введите время, например 1:02.5",
     "pdf.useCurrentTime": "Использовать текущее время",

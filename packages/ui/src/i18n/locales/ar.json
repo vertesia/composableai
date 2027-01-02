@@ -1238,6 +1238,7 @@
     "pdf.endBeforeStart": "يجب أن تكون النهاية بعد البداية",
     "pdf.endTime": "النهاية",
     "pdf.endTimePlaceholder": "اختياري",
+    "pdf.startAfterEnd": "مدة التسجيل {{time}} فقط",
     "pdf.startTime": "البداية",
     "pdf.timeInvalid": "اكتب وقتًا مثل 1:02.5",
     "pdf.useCurrentTime": "استخدم الوقت الحالي",

@@ -23,7 +23,7 @@ vi.mock('../user/index.js', () => ({ UserInfo: ({ userRef }: { userRef: string }
 
 import { VideoPanel } from './VideoPanel';
 
-const object = {
+const video1 = {
     id: 'v1',
     content: { source: 'visit.mp4', type: 'video/mp4', etag: 'e1' },
     metadata: { type: 'video' },
@@ -61,7 +61,7 @@ async function setup(given: Partial<PdfAnnotations> = {}) {
         ...given,
     };
     const header = document.body.appendChild(document.createElement('div'));
-    const draw = (shown?: PdfAnnotations) => (
+    const draw = (shown?: PdfAnnotations, object = video1) => (
         <ToastProvider>
             <VideoPanel object={object} annotations={shown} headerContainer={header} />
         </ToastProvider>
@@ -78,7 +78,8 @@ async function setup(given: Partial<PdfAnnotations> = {}) {
         fireEvent.timeUpdate(video);
     };
     act(() => seek(0));
-    return { user: userEvent.setup(), annotations, video, seek };
+    const show = (object: ContentObject) => rerender(draw(annotations, object));
+    return { user: userEvent.setup(), annotations, video, seek, show };
 }
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
@@ -105,6 +106,9 @@ it('comments on the moment that is shown, or on a part', async () => {
     expect(button('Save')).toHaveProperty('disabled', true);
     await write(user, 'End', 'soon');
     expect(screen.getByText(/^Write a time such as/)).toBeTruthy();
+    await write(user, 'Start', '0:13');
+    expect(screen.getByText('The recording lasts only 0:12')).toBeTruthy();
+    await write(user, 'Start', '0:03.457');
     act(() => seek(5));
     await user.click(button('Use the current time: End'));
     expect(field('End').value).toBe('0:05');
@@ -119,6 +123,17 @@ it('comments on the moment that is shown, or on a part', async () => {
     );
 });
 
+it('keeps what is being written when a copy of the video for the browser is ready', async () => {
+    const { user, video, show } = await setup();
+    await user.click(button('Comment at 0:00'));
+    await user.keyboard('Here');
+    const copy = { name: 'web', content: { source: 'web.mp4', type: 'video/mp4' } };
+    show({ ...video1, metadata: { type: 'video', renditions: [copy] } } as unknown as ContentObject);
+    await vi.waitFor(() => expect(video.src).toBe('https://signed.example/web.mp4'));
+    expect(video.isConnected).toBe(true);
+    expect(screen.getByDisplayValue('Here')).toBeTruthy();
+});
+
 it('goes to a comment from the line of time, and changes only what the user changes', async () => {
     const { user, annotations, video } = await setup();
     const line = screen.getByRole('group', { name: 'Comments on the line of time' });
@@ -127,12 +142,12 @@ it('goes to a comment from the line of time, and changes only what the user chan
             .getAllByRole('button')
             .map((marker) => [marker.getAttribute('aria-label'), Number.parseFloat(marker.style.left).toFixed(1)]),
     ).toEqual([
-        ['Comment · 0:02.5', '20.8'],
-        ['Comment · 0:06.1\u00a0–\u2060\u00a00:09', '51.0'],
+        ['Comment · 0:02.5: Who is this?', '20.8'],
+        ['Comment · 0:06.1\u00a0–\u2060\u00a00:09: Too fast', '51.0'],
     ]);
     await user.click(within(line).getAllByRole('button')[1]);
     expect(video.pause).toHaveBeenCalled();
-    expect(video.currentTime).toBe(6.123);
+    expect(video.currentTime).toBeCloseTo(6.123, 3);
 
     await user.click(button(/^Edit the annotation: Comment · 0:06.1/));
     await user.clear(field('End'));
@@ -148,6 +163,64 @@ it('does not go to the time of a comment on an earlier file', async () => {
     await user.click(button('3 annotations'));
     await user.click(screen.getByText('Cut since'));
     expect(video.currentTime).toBe(0);
+});
+
+it('draws on the picture that is shown, and shows it only while the player is stopped there', async () => {
+    let tell: VideoFrameRequestCallback | undefined;
+    Object.assign(HTMLVideoElement.prototype, {
+        requestVideoFrameCallback: (callback: VideoFrameRequestCallback) => {
+            tell = callback;
+            return 1;
+        },
+        cancelVideoFrameCallback: () => {},
+    });
+    for (const [name, value] of Object.entries({
+        videoWidth: 200,
+        videoHeight: 100,
+        clientWidth: 400,
+        clientHeight: 300,
+    }))
+        vi.spyOn(HTMLVideoElement.prototype, name as 'videoWidth', 'get').mockReturnValue(value);
+    const { user, annotations, video, show } = await setup();
+    const stopped = (isStopped: boolean) => {
+        Object.defineProperty(video, 'paused', { value: isStopped, configurable: true });
+        fireEvent(video, new Event(isStopped ? 'seeked' : 'play'));
+    };
+    // The picture started a little before the time of the player. Its time is rounded up, so as not to be the one before.
+    video.currentTime = 3.05;
+    act(() => tell?.(0, { mediaTime: 3.0333333 } as VideoFrameCallbackMetadata));
+    await user.click(button('Rectangle'));
+    expect(video.currentTime).toBeCloseTo(3.034, 3);
+
+    const surface = screen.getByRole('application', { name: 'Draw on the image' });
+    // Between the black bars above and below the picture.
+    const layer = surface.parentElement as HTMLElement;
+    expect(layer.style).toMatchObject({ left: '0px', top: '50px', width: '400px', height: '200px' });
+    layer.getBoundingClientRect = () => new DOMRect(0, 50, 400, 200);
+    fireEvent.click(surface, { clientX: 100, clientY: 100 });
+    fireEvent.click(surface, { clientX: 200, clientY: 150 });
+    await vi.waitFor(() => expect(annotations.onCreate).toHaveBeenCalledOnce());
+    const [drawing] = vi.mocked(annotations.onCreate).mock.calls[0] as unknown as [PdfAnnotation];
+    expect(drawing).toMatchObject({ page: 1, time: { start: 3.034 }, shape: { type: 'square' } });
+    expect((drawing.shape as { rect: number[] }).rect.map(Math.round)).toEqual([211, 211, 421, 316]);
+
+    // Another picture ends the tool.
+    video.currentTime = 7;
+    fireEvent.seeking(video);
+    expect(screen.queryByRole('application')).toBeNull();
+
+    annotations.items = [{ ...common, ...drawing, id: 'drawn' }];
+    show({ ...video1 });
+    const drawn = () => layer.querySelectorAll('svg rect').length > 0;
+    for (const [time, isStopped, isSeen] of [
+        [3.0342, true, true],
+        [3.0342, false, false],
+        [3.1, true, false],
+    ] as const) {
+        video.currentTime = time;
+        act(() => stopped(isStopped));
+        expect(drawn()).toBe(isSeen);
+    }
 });
 
 it('offers no comment to who cannot add one', async () => {

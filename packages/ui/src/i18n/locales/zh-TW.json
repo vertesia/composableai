@@ -1162,6 +1162,7 @@
     "pdf.endBeforeStart": "結束時間必須晚於開始時間",
     "pdf.endTime": "結束",
     "pdf.endTimePlaceholder": "選填",
+    "pdf.startAfterEnd": "錄製長度只有 {{time}}",
     "pdf.startTime": "開始",
     "pdf.timeInvalid": "請輸入時間，例如 1:02.5",
     "pdf.useCurrentTime": "使用目前時間",
