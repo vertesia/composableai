@@ -35,10 +35,12 @@ import {
     execOnVideoInput,
     ffmpegInputArgs,
     parseDuration,
+    resolveDisplayDimensions,
     rethrowIfStoppedReading,
     type VideoInput,
     VideoSource,
     type VideoSourceOptions,
+    type VideoStreamDimensions,
 } from './videoSource.js';
 
 // Shared steps of the video activities: prepareVideo runs them all in one Activity, while extractVideoAssets,
@@ -107,6 +109,7 @@ export function presetAfterDeadline(preset: VideoPreset, deadlinePreset?: VideoP
 
 export interface VideoMetadataExtended {
     duration: number;
+    /** Size the video is displayed at, which for a rotated video or non-square pixels is not the stored size. */
     width: number;
     height: number;
     codec: string;
@@ -123,11 +126,9 @@ export interface VideoMetadataExtended {
     audioDuration?: number;
 }
 
-interface FFProbeStream {
+interface FFProbeStream extends VideoStreamDimensions {
     codec_type: string;
     codec_name?: string;
-    width?: number;
-    height?: number;
     r_frame_rate?: string;
     channels?: number;
     duration?: string;
@@ -175,8 +176,7 @@ export async function getVideoMetadata(input: VideoInput): Promise<VideoMetadata
 
         // 0 when the file states no duration, as browser-recorded WebM often does. Such files are still processed.
         const duration = resolvePlaybackDuration(metadata.format, videoStream);
-        const width = videoStream.width || 0;
-        const height = videoStream.height || 0;
+        const { width, height } = resolveDisplayDimensions(videoStream);
         const codec = videoStream.codec_name || 'unknown';
         const bitrate = parseInt(metadata.format.bit_rate ?? '0', 10) || 0;
 
