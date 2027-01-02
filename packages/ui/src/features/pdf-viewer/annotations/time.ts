@@ -3,7 +3,7 @@ import { formatDuration } from '../../media-viewer/formats.js';
 
 /** The player of the video or the sound that the annotations are on, for the forms of their times. */
 export const PlayerContext = createContext<
-    { getTime: () => number /** When it is known. */; getDuration: () => number | undefined } | undefined
+    { getTime: () => number /** When it is known, to the millisecond. */; duration?: number } | undefined
 >(undefined);
 
 /** To the millisecond: less than the time between two pictures of a video. */

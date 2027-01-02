@@ -50,16 +50,22 @@ export function AnnotatedMedia({
 }: AnnotatedMediaProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const editor = useAnnotationEditor(annotations, rootRef, rootRef, headerContainer);
+    const [duration, setDuration] = useState<number>();
+    useEffect(() => {
+        const player = playerRef.current;
+        if (!player) return;
+        // Some recordings do not tell how long they are.
+        const update = () => setDuration(Number.isFinite(player.duration) ? player.duration : undefined);
+        update();
+        player.addEventListener('durationchange', update);
+        return () => player.removeEventListener('durationchange', update);
+    }, [playerRef]);
     const player = useMemo(
         () => ({
             getTime: () => roundTime(playerRef.current?.currentTime ?? 0),
-            getDuration: () => {
-                const duration = playerRef.current?.duration;
-                // Some recordings do not tell how long they are.
-                return Number.isFinite(duration) ? duration : undefined;
-            },
+            duration: duration === undefined ? undefined : roundTime(duration),
         }),
-        [playerRef],
+        [playerRef, duration],
     );
 
     const { revealCount } = editor;
@@ -94,7 +100,9 @@ export function AnnotatedMedia({
                     listClassName="bg-muted"
                 >
                     <div className={isTall ? 'min-h-0 flex-1' : 'shrink-0'}>{children}</div>
-                    {annotations && editor.isShown && <TimeLine editor={editor} playerRef={playerRef} />}
+                    {annotations && editor.isShown && (
+                        <TimeLine editor={editor} playerRef={playerRef} duration={duration ?? 0} />
+                    )}
                 </AnnotationLayout>
                 <AnnotationStatus editor={editor} />
             </div>
@@ -107,19 +115,24 @@ type TimedAnnotation = PdfAnnotation & { time: NonNullable<PdfAnnotation['time']
 const isTimed = (item: PdfAnnotation): item is TimedAnnotation =>
     item.time !== undefined && !item.isOnEarlierFile && !item.redaction;
 
+interface TimeLineProps {
+    editor: AnnotationEditor;
+    playerRef: RefObject<HTMLMediaElement | null>;
+    /** In seconds, or 0 while it is not known. */
+    duration: number;
+}
+
 /** The comments where they are in time, and the button that adds one there. */
-function TimeLine({ editor, playerRef }: { editor: AnnotationEditor; playerRef: RefObject<HTMLMediaElement | null> }) {
+function TimeLine({ editor, playerRef, duration }: TimeLineProps) {
     const { t } = useUITranslation();
     const nameOf = useAnnotationName();
-    const [{ time, duration }, setState] = useState({ time: 0, duration: 0 });
+    const [time, setTime] = useState(0);
     useEffect(() => {
         const player = playerRef.current;
         if (!player) return;
-        const update = () =>
-            // Some recordings do not tell how long they are.
-            setState({ time: player.currentTime, duration: Number.isFinite(player.duration) ? player.duration : 0 });
+        const update = () => setTime(player.currentTime);
         update();
-        const events = ['timeupdate', 'seeking', 'durationchange'];
+        const events = ['timeupdate', 'seeking'];
         for (const event of events) player.addEventListener(event, update);
         return () => {
             for (const event of events) player.removeEventListener(event, update);

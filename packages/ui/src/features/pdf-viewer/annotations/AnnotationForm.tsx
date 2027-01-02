@@ -92,11 +92,11 @@ export function AnnotationForm({
     const endTime = end.hasChanges ? parseTime(end.value) : savedTime?.end;
     const isEndMissing = !end.value.trim();
     const time = startTime === undefined ? undefined : { start: startTime, ...(isEndMissing ? {} : { end: endTime }) };
-    const duration = useContext(PlayerContext)?.getDuration();
+    const duration = useContext(PlayerContext)?.duration;
     let startError: string | undefined;
     if (savedTime && startTime === undefined) startError = t('pdf.timeInvalid');
     else if (start.hasChanges && startTime !== undefined && duration !== undefined && startTime > duration)
-        startError = t('pdf.startAfterEnd', { time: formatTime(Math.floor(duration * 1000) / 1000) });
+        startError = t('pdf.startAfterEnd', { time: formatTime(duration) });
     let endError: string | undefined;
     if (savedTime && !isEndMissing) {
         if (endTime === undefined) endError = t('pdf.timeInvalid');

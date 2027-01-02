@@ -83,15 +83,20 @@ export function VideoPanel({
             return;
         }
 
+        // The one of a file that was replaced meanwhile can come last.
+        let isReplaced = false;
+        const show = (loaded: string) => {
+            if (!isReplaced) setVideoUrl(loaded);
+        };
         const load = async () => {
             try {
                 if (url) {
-                    setVideoUrl(await browserFileUrl({ url }));
+                    show(await browserFileUrl({ url }));
                     return;
                 }
                 if (source) {
                     const downloadUrl = await client.files.getDownloadUrl(source);
-                    setVideoUrl(await browserFileUrl(downloadUrl));
+                    show(await browserFileUrl(downloadUrl));
                     return;
                 }
 
@@ -105,12 +110,12 @@ export function VideoPanel({
                     downloadUrl = await client.files.getDownloadUrl(object.content.source);
                 }
                 if (downloadUrl) {
-                    setVideoUrl(await browserFileUrl(downloadUrl));
+                    show(await browserFileUrl(downloadUrl));
                 }
             } catch (error) {
                 console.error('Failed to get video URL', error);
             } finally {
-                setIsLoading(false);
+                if (!isReplaced) setIsLoading(false);
             }
         };
 
@@ -120,15 +125,24 @@ export function VideoPanel({
         } else {
             setIsLoading(false);
         }
+        return () => {
+            isReplaced = true;
+        };
     }, [file, url, source, object, webRendition, isOriginalWebSupported, client, browserFileUrl]);
 
     useEffect(() => {
         if (!poster?.content?.source) return;
+        let isReplaced = false;
         client.files
             .getDownloadUrl(poster.content.source)
             .then(browserFileUrl)
-            .then(setPosterUrl)
+            .then((loaded) => {
+                if (!isReplaced) setPosterUrl(loaded);
+            })
             .catch((error) => console.error('Failed to load poster image', error));
+        return () => {
+            isReplaced = true;
+        };
     }, [poster, client, browserFileUrl]);
 
     if (showsObjectFallbackEmpty) {
