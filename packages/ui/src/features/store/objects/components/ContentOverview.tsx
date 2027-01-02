@@ -759,7 +759,9 @@ function DataPanelContent({
     useEffect(() => {
         if (openedAnnotation && isPdf) setCurrentPanel(PanelView.Pdf);
         else if (openedAnnotation && isImage) setCurrentPanel(PanelView.Image);
-    }, [openedAnnotation, isPdf, isImage]);
+        else if (openedAnnotation && isVideo) setCurrentPanel(PanelView.Video);
+        else if (openedAnnotation && isAudio) setCurrentPanel(PanelView.Audio);
+    }, [openedAnnotation, isPdf, isImage, isVideo, isAudio]);
 
     // Text editing state
     const [isEditing, setIsEditing] = useState(false);
@@ -884,10 +886,12 @@ function DataPanelContent({
         onEditingChange: handleAnnotatingChange,
         visibility: { isShown: showsAnnotations, onChange: setShowsAnnotations },
     };
-    const showsImageViewer =
-        currentPanel === PanelView.Image && pdfAnnotations !== undefined && !crossProject && !renderFile;
-    // With its tools and its list, an image takes the room that a PDF does.
-    const isMediaSized = (isImage || isVideo) && !showsImageViewer;
+    const canAnnotate = pdfAnnotations !== undefined && !crossProject && !renderFile;
+    const showsImageViewer = canAnnotate && currentPanel === PanelView.Image;
+    const isPlayerShown = (isVideo && currentPanel === PanelView.Video) || isAudioShown;
+    const showsComments = canAnnotate && isPlayerShown && showsAnnotations;
+    // With its tools and its list, an image, a video or a sound takes the room that a PDF does.
+    const isMediaSized = (isImage || isVideo) && !showsImageViewer && !showsComments;
 
     return (
         // A light grey surface around the views; the text itself sits on white.
@@ -981,7 +985,11 @@ function DataPanelContent({
                 </div>
                 <div
                     ref={setViewerHeader}
-                    className={showPdfPreviewPanel || showsImageViewer ? 'flex flex-auto' : 'hidden'}
+                    className={
+                        showPdfPreviewPanel || showsImageViewer || (canAnnotate && isPlayerShown)
+                            ? 'flex flex-auto'
+                            : 'hidden'
+                    }
                 />
                 {currentPanel === PanelView.Text && !showProcessingPanel && !isEditing && (
                     <TextActions
@@ -1022,11 +1030,11 @@ function DataPanelContent({
                 its text view takes the room again. */}
             <div
                 // A page that gives the viewer a frame of its own sizes it by these (a sound: one line high).
-                data-slot={isMediaSized ? 'media-view' : isAudioShown ? 'audio-view' : undefined}
+                data-slot={isMediaSized ? 'media-view' : isAudioShown && !showsComments ? 'audio-view' : undefined}
                 className={
                     isMediaSized
                         ? 'flex max-h-full w-full flex-col overflow-hidden'
-                        : isAudioShown
+                        : isAudioShown && !showsComments
                           ? 'flex w-full flex-col'
                           : 'flex min-h-0 flex-1 flex-col'
                 }
@@ -1057,12 +1065,21 @@ function DataPanelContent({
                         // both, so the one fixed colour of the viewer.
                         className={currentPanel === PanelView.Video ? 'size-full overflow-hidden bg-black' : 'hidden'}
                     >
-                        <VideoPanel object={object} className="size-full" />
+                        <VideoPanel
+                            object={object}
+                            className="size-full"
+                            annotations={crossProject ? undefined : viewerAnnotations}
+                            headerContainer={viewerHeader}
+                        />
                     </div>
                 )}
                 {isAudio && visitedViews.has(PanelView.Audio) && (
                     <div ref={audioViewRef} className={getPanelVisibility(currentPanel === PanelView.Audio)}>
-                        <AudioPanel object={object} />
+                        <AudioPanel
+                            object={object}
+                            annotations={crossProject ? undefined : viewerAnnotations}
+                            headerContainer={viewerHeader}
+                        />
                     </div>
                 )}
                 {renderFile && (hasVisitedFileView || showFilePlace) && (

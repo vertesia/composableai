@@ -6,6 +6,7 @@ import { UserInfo } from '../../user/index.js';
 import { toolOf } from './geometry.js';
 import { textParts } from './mentions.js';
 import { PictureContext } from './picture.js';
+import { formatShortTime } from './time.js';
 import type { PdfAnnotation, PdfAnnotationMention, PdfAnnotationPerson } from './types.js';
 
 /** Next to a name, in digits: the month in letters does not fit in every language. */
@@ -63,7 +64,7 @@ export function PersonLabel({ person }: { person: PdfAnnotationPerson }) {
 export function useAnnotationName() {
     const { t } = useUITranslation();
     const isPicture = useContext(PictureContext);
-    return ({ shape, page }: Pick<PdfAnnotation, 'shape' | 'page'>) => {
+    return ({ shape, page, time }: Pick<PdfAnnotation, 'shape' | 'page' | 'time'>) => {
         const names = {
             highlight: t('pdf.highlight'),
             underline: t('pdf.underline'),
@@ -80,9 +81,14 @@ export function useAnnotationName() {
             stamp: t('pdf.stamp'),
             'redact-text': t('pdf.textToRedact'),
             'redact-area': t('pdf.areaToRedact'),
+            moment: t('pdf.comment'),
             other: t('pdf.otherAnnotation'),
         };
-        const type = shape.type === 'other' ? shape.type : toolOf(shape);
+        const type = shape.type === 'other' || shape.type === 'moment' ? shape.type : toolOf(shape);
+        if (time) {
+            const times = [time.start, ...(time.end === undefined ? [] : [time.end])];
+            return `${names[type]} · ${times.map(formatShortTime).join('\u00a0–\u2060\u00a0')}`;
+        }
         return isPicture ? names[type] : `${names[type]} · ${t('pdf.pageNumber', { pageNumber: page })}`;
     };
 }

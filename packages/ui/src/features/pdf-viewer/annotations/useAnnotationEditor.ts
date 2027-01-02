@@ -40,6 +40,7 @@ import type {
     PdfAnnotationReply,
     PdfAnnotationShape,
     PdfAnnotations,
+    PdfAnnotationTime,
     PdfAnnotationTool,
     PdfRedactionPattern,
     PdfRedactionSearch,
@@ -57,7 +58,7 @@ export const ANNOTATION_COLORS = {
 /** Of the words that a mark keeps, in characters. */
 const MAX_QUOTE_LENGTH = 1000;
 
-export const DEFAULT_COLORS: Record<PdfAnnotationShape['type'], string> = {
+export const DEFAULT_COLORS: Record<PdfAnnotationDrawing['shape']['type'], string> = {
     highlight: ANNOTATION_COLORS.yellow,
     underline: ANNOTATION_COLORS.red,
     strikeout: ANNOTATION_COLORS.red,
@@ -72,6 +73,7 @@ export const DEFAULT_COLORS: Record<PdfAnnotationShape['type'], string> = {
     stamp: ANNOTATION_COLORS.red,
     'redact-text': ANNOTATION_COLORS.red,
     'redact-area': ANNOTATION_COLORS.red,
+    moment: ANNOTATION_COLORS.yellow,
 };
 
 /** Whether the user writes a text right after placing it. */
@@ -80,6 +82,9 @@ export const isTextTool = (tool: PdfAnnotationTool | undefined) =>
 
 /** Whether an annotation shows its text on the page: it is nothing without one. */
 export const showsText = ({ type }: PdfAnnotation['shape']) => type === 'freetext' || type === 'stamp';
+
+/** Whether an annotation is nothing without a text. */
+export const needsText = (shape: PdfAnnotation['shape']) => showsText(shape) || shape.type === 'moment';
 
 /** The smallest side of what can be clicked, in CSS pixels: WCAG 2.2, criterion 2.5.8. */
 const MIN_TARGET = 24;
@@ -111,6 +116,7 @@ export interface WrittenText {
     text: string;
     color?: string;
     mentions: PdfAnnotationMention[];
+    time?: PdfAnnotationTime;
     /** Of a redaction mark. */
     reason?: string;
 }
@@ -124,7 +130,7 @@ interface WrittenReply {
 export type DrawnAnnotation = PdfAnnotation & { shape: PdfAnnotationShape };
 
 function isDrawn(annotation: PdfAnnotation): annotation is DrawnAnnotation {
-    return !annotation.isOnEarlierFile && annotation.shape.type !== 'other';
+    return !annotation.isOnEarlierFile && !['other', 'moment'].includes(annotation.shape.type);
 }
 
 /** Whether something is selected: an empty selection is where the user clicked last. */
@@ -290,7 +296,8 @@ export function useAnnotationEditor(
 
     const create = async (drawing: PdfAnnotationDrawing) => {
         if (!annotations) return false;
-        const isRedaction = isRedactionTool(drawing.shape.type);
+        const { type } = drawing.shape;
+        const isRedaction = type !== 'moment' && isRedactionTool(type);
         setSaving((current) => [...current, drawing]);
         const isSaved = await save(
             async () => {
@@ -298,7 +305,7 @@ export function useAnnotationEditor(
                 const id = await annotations.onCreate(isDraft ? { ...drawing, isDraft } : drawing);
                 setMessage(isRedaction ? t('pdf.redactionAdded') : t('pdf.annotationAdded'));
                 keep(id, isRedaction);
-                if (isTextTool(drawing.shape.type)) setSelectedId(id);
+                if (type === 'moment' || isTextTool(type)) setSelectedId(id);
             },
             isRedaction ? t('pdf.redactionNotSaved') : undefined,
         );
@@ -309,7 +316,7 @@ export function useAnnotationEditor(
     const change = async (annotation: PdfAnnotation, changes: Partial<PdfAnnotationDrawing>) => {
         if (!annotations) return false;
         const { page = annotation.page, shape } = changes;
-        const place = shape && { id: annotation.id, page, shape };
+        const place = shape && shape.type !== 'moment' ? { id: annotation.id, page, shape } : undefined;
         if (place) setMoved(place);
         const isRedaction = annotation.redaction !== undefined;
         keep(annotation.id, isRedaction);
@@ -357,8 +364,18 @@ export function useAnnotationEditor(
         if (tool && !canUseTool) stop();
     }, [tool, canUseTool, stop]);
 
+    /** Asks for the text of something new, in the list. */
+    const startDraft = (drawing: PdfAnnotationDrawing) => {
+        stop();
+        setDraft(drawing);
+        setSelectedId(undefined);
+        // Its form is in this list.
+        setListsRedactions(false);
+        setIsListOpen(true);
+    };
+
     /** Ends a drawing: the tool stays on for the next one, unless its text comes next. */
-    const place = (drawing: PdfAnnotationDrawing) => {
+    const place = (drawing: PdfAnnotationDrawing & { shape: PdfAnnotationShape }) => {
         const { type } = drawing.shape;
         // Text that is still selected can be marked while another tool draws.
         if (!isMarkTool(type) || tool === type) {
@@ -371,18 +388,13 @@ export function useAnnotationEditor(
             const { page, shape, quote } = drawing;
             void change(moving, quote ? { page, shape, quote } : { page, shape });
         } else if (isTextTool(type)) {
-            stop();
-            setDraft(drawing);
-            setSelectedId(undefined);
-            // Its form is in this list.
-            setListsRedactions(false);
-            setIsListOpen(true);
+            startDraft(drawing);
         } else {
             void create(drawing);
         }
     };
 
-    const newRedaction = (page: number, shape: PdfAnnotationShape): PdfAnnotationDrawing => ({
+    const newRedaction = (page: number, shape: PdfAnnotationShape) => ({
         page,
         shape,
         // Not one that is left from a field that is gone.
@@ -800,6 +812,11 @@ export function useAnnotationEditor(
         addStep,
         announce,
         placeShape,
+        /** Starts a comment on a moment or a part of a video or a sound. */
+        startComment(time: PdfAnnotationTime) {
+            closeForm();
+            startDraft({ page: 1, shape: { type: 'moment' }, time, color: DEFAULT_COLORS.moment });
+        },
         /** Marks the selected text, or turns the tool on or off when there is none. */
         toggleTool(next: PdfAnnotationTool) {
             if (isRedactionTool(next)) {

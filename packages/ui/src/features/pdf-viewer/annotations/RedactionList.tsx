@@ -711,7 +711,7 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
     const name = useAnnotationName()(mark);
     const foundName = useFoundName()(mark);
     const label = (action: string) => `${action}: ${name}`;
-    const canShow = !isOnEarlierFile && shape.type !== 'other';
+    const canShow = !isOnEarlierFile && shape.type !== 'other' && shape.type !== 'moment';
     const goTo = () => {
         editor.reveal(mark);
         onShowPage(page);

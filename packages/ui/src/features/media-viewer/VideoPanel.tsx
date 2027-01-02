@@ -2,13 +2,14 @@ import { ContentNature, type ContentObject, POSTER_RENDITION_NAME, type VideoMet
 import { cn, Spinner } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
+import { AnnotatedMedia, type MediaAnnotationProps } from './AnnotatedMedia.js';
 import { WEB_SUPPORTED_VIDEO_FORMATS } from './formats.js';
 import { useCaptionTracks, type VideoCaptions } from './useCaptionTracks.js';
 import { useStableMediaObject } from './useStableMediaObject.js';
 
-interface VideoPanelProps {
+interface VideoPanelProps extends MediaAnnotationProps {
     /** Direct signed URL — used as-is, no resolution. */
     url?: string;
     /** Storage path; resolved via `client.files.getDownloadUrl`. */
@@ -31,7 +32,16 @@ interface VideoPanelProps {
  * Renders a video from a direct URL, a storage source path, or a Vertesia ContentObject.
  * Resolution priority: `url` > `source` > `object`. Poster image only resolves in object mode.
  */
-export function VideoPanel({ url, source, object: givenObject, captions, className }: VideoPanelProps) {
+export function VideoPanel({
+    url,
+    source,
+    object: givenObject,
+    captions,
+    className,
+    annotations,
+    headerContainer,
+}: VideoPanelProps) {
+    const playerRef = useRef<HTMLVideoElement>(null);
     // Not reloaded when the page reloads the same object (after an edit): a playing video goes on.
     const object = useStableMediaObject(givenObject);
     const { t } = useUITranslation();
@@ -143,18 +153,32 @@ export function VideoPanel({ url, source, object: givenObject, captions, classNa
         );
     }
 
-    return (
+    const isAnnotated = annotations !== undefined || headerContainer !== undefined;
+    const player = (
         // biome-ignore lint/a11y/useMediaCaption: a video without captions or a transcript has no track to show
         <video
+            ref={playerRef}
             src={videoUrl}
             poster={posterUrl}
             controls
-            className={`w-full h-full object-contain ${className ?? ''}`.trim()}
+            className={cn('w-full h-full object-contain', !isAnnotated && className)}
         >
             {captionTracks.map((track) => (
                 <track key={track.src} kind="captions" src={track.src} srcLang={track.language} label={track.label} />
             ))}
             {t('media.videoNotSupported')}
         </video>
+    );
+    if (!isAnnotated) return player;
+    return (
+        <AnnotatedMedia
+            annotations={annotations}
+            headerContainer={headerContainer}
+            playerRef={playerRef}
+            isTall
+            className={className}
+        >
+            {player}
+        </AnnotatedMedia>
     );
 }

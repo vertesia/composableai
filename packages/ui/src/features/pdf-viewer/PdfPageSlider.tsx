@@ -1,4 +1,4 @@
-import { Button, Center, ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@vertesia/ui/core';
+import { Button, Center } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import { ChevronDown, ChevronUp, Maximize, Minus, Plus, RotateCw } from 'lucide-react';
@@ -14,7 +14,7 @@ import {
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { AnnotationLayer } from './annotations/AnnotationLayer.js';
-import { AnnotationPanel } from './annotations/AnnotationPanel.js';
+import { AnnotationLayout } from './annotations/AnnotationLayout.js';
 import {
     AnnotationListButton,
     AnnotationToolbar,
@@ -78,16 +78,6 @@ export interface PdfPageSliderProps {
 // The widest a page is at 100%, in pixels, so that a page is readable in a wide view (chosen; pdf.js stops near 1020)
 const MAX_FIT_WIDTH = 1000;
 
-// The view has room for the list beside the pages from this width, in `rem` (as `@2xl` of Tailwind)
-const WIDE_VIEW = 42;
-
-// The size of the list beside the pages and below them, which the user can change (chosen: the first is what it was)
-const LIST_WIDTH = '18rem';
-const MIN_LIST_WIDTH = '12rem';
-const LIST_HEIGHT = '40%';
-const MIN_LIST_HEIGHT = '20%';
-const MIN_PAGES_SIZE = '30%';
-
 // Width of the border around a page, in pixels (border-[2px])
 const PAGE_BORDER = 2;
 
@@ -127,9 +117,6 @@ export function PdfPageSlider({
     const { t } = useUITranslation();
     const ref = useRef<HTMLDivElement>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
-    const bodyRef = useRef<HTMLDivElement>(null);
-    const id = useId();
-    const [isWide, setIsWide] = useState(false);
     /** `pageCount` can be a guess until the PDF is read. */
     const [read, setRead] = useState<{ pdfUrl: string; pageCount: number }>();
     const handlePageCount = useCallback(
@@ -139,22 +126,6 @@ export function PdfPageSlider({
         },
         [pdfUrl, onPageCountChange],
     );
-    /** As behind another tab: nothing in it can scroll. */
-    const [isHidden, setIsHidden] = useState(false);
-    useLayoutEffect(() => {
-        const body = bodyRef.current;
-        if (!body) return;
-        const measure = () => {
-            setIsHidden(body.checkVisibility?.() === false);
-            if (body.clientWidth === 0) return;
-            const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-            setIsWide(body.clientWidth >= WIDE_VIEW * rem);
-        };
-        measure();
-        const resizeObserver = new ResizeObserver(measure);
-        resizeObserver.observe(body);
-        return () => resizeObserver.disconnect();
-    }, []);
     const editor = useAnnotationEditor(annotations, ref, scrollContainerRef, headerContainer);
     const [baseWidth, setBaseWidth] = useState<number | undefined>(undefined);
     const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
@@ -343,17 +314,6 @@ export function PdfPageSlider({
         onChange(page);
         scrollToPage(page);
     };
-
-    const openedRef = useRef<PdfAnnotations['opened']>(undefined);
-    useEffect(() => {
-        const opened = annotations?.opened;
-        const item = opened !== openedRef.current && annotations?.items.find(({ id }) => id === opened?.id);
-        // It may be in the next list that the host loads. The state is late when the host hides or shows the viewer.
-        if (!item || isHidden || bodyRef.current?.checkVisibility?.() === false) return;
-        openedRef.current = opened;
-        editor.open(item);
-        if (!item.isOnEarlierFile) showPage(item.page);
-    });
 
     // Update current page based on scroll position
     useEffect(() => {
@@ -555,97 +515,65 @@ export function PdfPageSlider({
                 className={clsx('flex flex-col items-stretch', headerContainer && 'border-t border-border', className)}
             >
                 {headerContainer === undefined ? header : headerContainer && createPortal(header, headerContainer)}
-                <div ref={bodyRef} className="min-h-0 flex-1">
-                    <ResizablePanelGroup
-                        direction={isWide ? 'horizontal' : 'vertical'}
-                        disabled={!editor.isListOpen}
+                <AnnotationLayout
+                    editor={editor}
+                    onShowPage={showPage}
+                    onOpen={({ page, isOnEarlierFile }) => !isOnEarlierFile && showPage(page)}
+                    currentPage={currentPage}
+                    pageCount={read?.pdfUrl === pdfUrl ? read.pageCount : undefined}
+                    className="relative grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]"
+                >
+                    {annotations && editor.isShown && <AnnotationToolbar editor={editor} currentPage={currentPage} />}
+                    <div
+                        ref={scrollContainerRef}
+                        // Where the left of a picture is must not depend on the language of the page.
+                        dir={isPicture ? 'ltr' : undefined}
                         className={clsx(
-                            // The list, which is first, is shown after the handle, and the pages before both.
-                            '[&>:not(:last-child)]:order-1 [&>:first-child:not(:last-child)]:order-2',
-                            // Closed, the list keeps what is being written in it and the agent, and the pages take its place.
-                            // Important: the library gives both panels a style of their own.
-                            !editor.isListOpen &&
-                                '[&>[data-panel]:not(:last-child)]:hidden! [&>[data-panel]:last-child]:grow!',
+                            'peer col-start-2 row-start-1 flex flex-col items-center-safe overflow-y-auto bg-muted px-2 [overflow-anchor:none]',
+                            // The width of the pages must not depend on whether they need a scrollbar.
+                            '[scrollbar-gutter:stable]',
+                            compact ? 'gap-1' : 'gap-2',
+                            isPicture && 'justify-center-safe',
                         )}
                     >
-                        {/* Before the pages for the keyboard: more of them are drawn as the focus goes down */}
-                        {annotations && (editor.isListOpen || editor.isWriting || editor.hasAssistant) && (
-                            <ResizablePanel
-                                id={`${id}-list-${isWide ? 'beside' : 'below'}`}
-                                className="flex"
-                                defaultSize={isWide ? LIST_WIDTH : LIST_HEIGHT}
-                                minSize={isWide ? MIN_LIST_WIDTH : MIN_LIST_HEIGHT}
-                                groupResizeBehavior="preserve-pixel-size"
-                            >
-                                <AnnotationPanel
-                                    editor={editor}
-                                    onShowPage={showPage}
-                                    currentPage={currentPage}
-                                    pageCount={read?.pdfUrl === pdfUrl ? read.pageCount : undefined}
-                                />
-                            </ResizablePanel>
+                        {picture ? (
+                            <PicturePage
+                                key={pdfUrl}
+                                url={pdfUrl}
+                                picture={picture}
+                                width={thumbnailWidth}
+                                isZoomed={zoom > DEFAULT_ZOOM}
+                                onAspectRatioChange={setPictureRatio}
+                                onPageCountChange={handlePageCount}
+                                onLoadError={onLoadError}
+                                onLayoutChange={handleLayoutChange}
+                                calculateItemHeight={calculateItemHeight}
+                                rotation={rotation}
+                                renderPage={renderPage}
+                            />
+                        ) : (
+                            <PdfThumbnailList
+                                pdfUrl={pdfUrl}
+                                urlLoading={pdfUrlLoading}
+                                pageCount={pageCount}
+                                currentPage={currentPage}
+                                thumbnailWidth={thumbnailWidth}
+                                onPageSelect={onChange}
+                                onPageCountChange={handlePageCount}
+                                onLoadError={onLoadError}
+                                scrollContainerRef={scrollContainerRef}
+                                onLayoutChange={handleLayoutChange}
+                                calculateItemHeight={calculateItemHeight}
+                                rotation={rotation}
+                                renderThumbnail={renderPage}
+                            />
                         )}
-                        {annotations && editor.isListOpen && <ResizableHandle className="bg-border" />}
-                        <ResizablePanel
-                            id={`${id}-pages`}
-                            className="relative grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]"
-                            minSize={MIN_PAGES_SIZE}
-                        >
-                            {annotations && editor.isShown && (
-                                <AnnotationToolbar editor={editor} currentPage={currentPage} />
-                            )}
-                            <div
-                                ref={scrollContainerRef}
-                                // Where the left of a picture is must not depend on the language of the page.
-                                dir={isPicture ? 'ltr' : undefined}
-                                className={clsx(
-                                    'peer col-start-2 row-start-1 flex flex-col items-center-safe overflow-y-auto bg-muted px-2 [overflow-anchor:none]',
-                                    // The width of the pages must not depend on whether they need a scrollbar.
-                                    '[scrollbar-gutter:stable]',
-                                    compact ? 'gap-1' : 'gap-2',
-                                    isPicture && 'justify-center-safe',
-                                )}
-                            >
-                                {picture ? (
-                                    <PicturePage
-                                        key={pdfUrl}
-                                        url={pdfUrl}
-                                        picture={picture}
-                                        width={thumbnailWidth}
-                                        isZoomed={zoom > DEFAULT_ZOOM}
-                                        onAspectRatioChange={setPictureRatio}
-                                        onPageCountChange={handlePageCount}
-                                        onLoadError={onLoadError}
-                                        onLayoutChange={handleLayoutChange}
-                                        calculateItemHeight={calculateItemHeight}
-                                        rotation={rotation}
-                                        renderPage={renderPage}
-                                    />
-                                ) : (
-                                    <PdfThumbnailList
-                                        pdfUrl={pdfUrl}
-                                        urlLoading={pdfUrlLoading}
-                                        pageCount={pageCount}
-                                        currentPage={currentPage}
-                                        thumbnailWidth={thumbnailWidth}
-                                        onPageSelect={onChange}
-                                        onPageCountChange={handlePageCount}
-                                        onLoadError={onLoadError}
-                                        scrollContainerRef={scrollContainerRef}
-                                        onLayoutChange={handleLayoutChange}
-                                        calculateItemHeight={calculateItemHeight}
-                                        rotation={rotation}
-                                        renderThumbnail={renderPage}
-                                    />
-                                )}
-                            </div>
-                            {/* The ring of a zoomed picture is out of view */}
-                            {isPicture && zoom > DEFAULT_ZOOM && (
-                                <div className="pointer-events-none relative col-start-2 row-start-1 ring-inset ring-ring peer-has-[>[role=group]:focus-visible]:ring-2" />
-                            )}
-                        </ResizablePanel>
-                    </ResizablePanelGroup>
-                </div>
+                    </div>
+                    {/* The ring of a zoomed picture is out of view */}
+                    {isPicture && zoom > DEFAULT_ZOOM && (
+                        <div className="pointer-events-none relative col-start-2 row-start-1 ring-inset ring-ring peer-has-[>[role=group]:focus-visible]:ring-2" />
+                    )}
+                </AnnotationLayout>
             </div>
         </PictureContext.Provider>
     );

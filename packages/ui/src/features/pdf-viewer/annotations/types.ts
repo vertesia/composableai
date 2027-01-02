@@ -32,13 +32,25 @@ export type PdfAnnotationShape =
     /** A part of a page to redact, or all of it. */
     | { type: 'redact-area'; rect: PdfRect };
 
+/** Nothing drawn: a comment on a moment or a part of a video or a sound. */
+export type PdfAnnotationMoment = { type: 'moment' };
+
+/** In seconds from the start of a video or a sound as it is played. */
+export interface PdfAnnotationTime {
+    start: number;
+    /** Of a part: the first moment after it. */
+    end?: number;
+}
+
 export type PdfAnnotationTool = PdfAnnotationShape['type'] | 'arrow';
 
 /** What a person draws or writes. */
 export interface PdfAnnotationDrawing {
     /** Starts at 1. */
     page: number;
-    shape: PdfAnnotationShape;
+    shape: PdfAnnotationShape | PdfAnnotationMoment;
+    /** Of a video or a sound. */
+    time?: PdfAnnotationTime;
     /** As `#rrggbb`. */
     color?: string;
     text?: string;
@@ -109,7 +121,7 @@ export interface PdfAnnotationReply {
 export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
     id: string;
     /** `other` is a shape that this version does not draw: the annotation is only listed. */
-    shape: PdfAnnotationShape | { type: 'other' };
+    shape: PdfAnnotationDrawing['shape'] | { type: 'other' };
     /** The background of a text box, as `#rrggbb` or `#rrggbbaa`. */
     fill?: string;
     /** The ref of its author, as `user:<id>`. */

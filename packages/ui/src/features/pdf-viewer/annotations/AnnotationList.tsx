@@ -12,7 +12,7 @@ import { isFiltering, matcherOf } from './filter.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
 import type { PdfAnnotation, PdfAnnotationReply, PdfAnnotations } from './types.js';
-import { type AnnotationEditor, DEFAULT_COLORS, showsText } from './useAnnotationEditor.js';
+import { type AnnotationEditor, DEFAULT_COLORS, needsText, showsText } from './useAnnotationEditor.js';
 
 interface AnnotationListProps {
     editor: AnnotationEditor;
@@ -129,7 +129,7 @@ function FileActions({ annotations, addsDrafts, pageCount }: FileActionsProps) {
     );
 }
 
-/** The annotations of the document in the order of its pages, to read and change them without the pointer. */
+/** The annotations of the document in the order of its pages or of their times, to read and change them without the pointer. */
 export function AnnotationList({ editor, onShowPage, pageCount, className }: AnnotationListProps) {
     const { t } = useUITranslation();
     const nameOf = useAnnotationName();
@@ -140,7 +140,9 @@ export function AnnotationList({ editor, onShowPage, pageCount, className }: Ann
     const [toDelete, setToDelete] = useState<{ annotation: PdfAnnotation; reply?: PdfAnnotationReply }>();
     const idToDelete = toDelete && (toDelete.reply ?? toDelete.annotation).id;
     const deletedId = useRef<string>(undefined);
-    const items = editor.shown.filter((item) => !item.redaction).sort((a, b) => a.page - b.page);
+    const items = editor.shown
+        .filter((item) => !item.redaction)
+        .sort((a, b) => a.page - b.page || (a.time?.start ?? 0) - (b.time?.start ?? 0));
     const isMatch = matcherOf(filter);
     const resolvedCount = annotations?.items.filter((item) => item.isResolved && isMatch(item)).length ?? 0;
     const isMineOnly = filter.assignee !== undefined;
@@ -207,7 +209,8 @@ export function AnnotationList({ editor, onShowPage, pageCount, className }: Ann
                         shape={draft.shape}
                         label={showsText(draft.shape) ? t('pdf.annotationText') : t('pdf.addComment')}
                         text=""
-                        isRequired={showsText(draft.shape)}
+                        isRequired={needsText(draft.shape)}
+                        time={draft.time}
                         color={draft.color}
                         maxLength={annotations?.maxTextLength}
                         onFindPeople={annotations?.onFindPeople}
@@ -441,7 +444,8 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                     label={showsText(shape) ? t('pdf.annotationText') : t('pdf.addComment')}
                     text={text ?? ''}
                     mentions={mentions}
-                    isRequired={showsText(shape)}
+                    isRequired={needsText(shape)}
+                    time={annotation.time}
                     color={color}
                     maxLength={editor.annotations?.maxTextLength}
                     onFindPeople={editor.annotations?.onFindPeople}
@@ -454,7 +458,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                     placeLabel={label(t('pdf.changePlace'))}
                     placeRef={moveRef}
                     onChangePlace={
-                        canShow
+                        canShow && shape.type !== 'moment'
                             ? () => {
                                   onShowPage(page);
                                   editor.start(toolOf(shape), annotation);

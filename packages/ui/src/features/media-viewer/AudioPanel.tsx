@@ -5,15 +5,16 @@ import {
     ContentNature,
     type ContentObject,
 } from '@vertesia/common';
-import { Spinner } from '@vertesia/ui/core';
+import { cn, Spinner } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
+import { AnnotatedMedia, type MediaAnnotationProps } from './AnnotatedMedia.js';
 import { formatDuration, WEB_SUPPORTED_AUDIO_FORMATS } from './formats.js';
 import { useStableMediaObject } from './useStableMediaObject.js';
 
-interface AudioPanelProps {
+interface AudioPanelProps extends MediaAnnotationProps {
     /** Direct signed URL — used as-is, no resolution. */
     url?: string;
     /** Storage path; resolved via `client.files.getDownloadUrl`. */
@@ -79,7 +80,16 @@ export function pcm16LeToWav(pcm: ArrayBuffer, format: PcmFormat): Blob {
  * Renders an audio player from a direct URL, a storage source path, or a Vertesia ContentObject.
  * Resolution priority: `url` > `source` > `object`. Duration is shown only in object mode.
  */
-export function AudioPanel({ url, source, object: givenObject, audio, className }: AudioPanelProps) {
+export function AudioPanel({
+    url,
+    source,
+    object: givenObject,
+    audio,
+    className,
+    annotations,
+    headerContainer,
+}: AudioPanelProps) {
+    const playerRef = useRef<HTMLAudioElement>(null);
     // Not reloaded when the page reloads the same object (after an edit).
     const object = useStableMediaObject(givenObject);
     const { t } = useUITranslation();
@@ -194,10 +204,11 @@ export function AudioPanel({ url, source, object: givenObject, audio, className 
         );
     }
 
-    return (
-        <div className={`flex flex-col items-center gap-4 ${className ?? ''}`.trim()}>
+    const isAnnotated = annotations !== undefined || headerContainer !== undefined;
+    const player = (
+        <div className={cn('flex flex-col items-center gap-4', !isAnnotated && className)}>
             {/* biome-ignore lint/a11y/useMediaCaption: caption tracks are not authored for user-uploaded media; falls back to browser controls and transcript metadata */}
-            <audio src={audioUrl} controls className="w-full max-w-2xl">
+            <audio ref={playerRef} src={audioUrl} controls className="w-full max-w-2xl">
                 {t('media.audioNotSupported')}
             </audio>
             {metadata?.duration && (
@@ -206,5 +217,18 @@ export function AudioPanel({ url, source, object: givenObject, audio, className 
                 </div>
             )}
         </div>
+    );
+    if (!isAnnotated) return player;
+    const isOpen = annotations !== undefined && annotations.visibility?.isShown !== false;
+    return (
+        <AnnotatedMedia
+            annotations={annotations}
+            headerContainer={headerContainer}
+            playerRef={playerRef}
+            // Without the list, as high as the player and its line. The layout needs a height to share.
+            className={cn(isOpen ? 'h-full' : 'h-28', className)}
+        >
+            {player}
+        </AnnotatedMedia>
     );
 }
