@@ -288,12 +288,12 @@ function PendingStartConversation({ message, startedAt }: { message: string; sta
     const thinkingMessageIndex = useThinkingMessageIndex();
 
     return (
-        <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-end gap-6 px-1 py-8">
+        <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-end gap-6 px-1 py-8 compact:justify-start compact:gap-3 compact:py-3">
             <div className="flex w-full justify-end">
                 <div
                     className={cn(
-                        'max-w-[min(44rem,82%)] rounded-[1.35rem] bg-mixer-muted/35 px-4 py-2.5',
-                        'wrap-break-word text-sm font-normal leading-6 text-foreground/90 bg-mixer-muted/35 shadow-sm [overflow-wrap:anywhere]',
+                        'max-w-[min(44rem,82%)] rounded-[1.35rem] bg-mixer-muted/35 px-4 py-2.5 compact:rounded-lg compact:px-3 compact:py-2',
+                        'wrap-break-word text-sm font-normal leading-6 compact:leading-5 text-foreground/90 bg-mixer-muted/35 shadow-sm [overflow-wrap:anywhere]',
                     )}
                 >
                     <div className="whitespace-pre-wrap">{message}</div>
@@ -489,8 +489,13 @@ export interface ModernAgentConversationProps extends AgentBudgetRequestOverride
     hideHeader?: boolean;
     /** Header density. Use compact when the surrounding page already identifies the run. */
     headerVariant?: 'full' | 'compact';
-    /** Start-screen layout. Compact removes empty history; expanded-composer gives that space to the first input. */
-    startViewVariant?: 'default' | 'compact' | 'expanded-composer';
+    /**
+     * Start-screen layout. Compact removes empty history; expanded-composer gives that space to the first input; centered
+     * has the introduction and the input in the middle, until the first message is sent.
+     */
+    startViewVariant?: 'default' | 'compact' | 'expanded-composer' | 'centered';
+    /** `compact` has the text sizes and margins of a side panel: smaller, and with what is there at the top. */
+    density?: 'default' | 'compact';
     /** Hide the internal message input (for apps that render their own) */
     hideMessageInput?: boolean;
     /** Custom action shown in place of the input box when the run status is FAILED.
@@ -506,6 +511,8 @@ export interface ModernAgentConversationProps extends AgentBudgetRequestOverride
     hideFileUpload?: boolean;
     /** Hide the choice of when the agent asks before it acts, for an agent whose host decided it. */
     hideApprovalMode?: boolean;
+    /** Hide the menu of the connections to other services (for an agent that uses none) */
+    hideConnections?: boolean;
     /** Gives the focus to the message box when it appears and when the agent is done (default true). */
     autoFocusInput?: boolean;
     /** Show the Artifacts tab in the right panel (default false) */
@@ -678,10 +685,12 @@ function StartWorkflowView({
     hideHeader = false,
     hideFileUpload = false,
     hideApprovalMode = false,
+    hideConnections = false,
     autoFocusInput = true,
     hideObjectLinking,
     headerVariant,
     startViewVariant = 'default',
+    density,
     inputContainerClassName,
     inputClassName,
     className,
@@ -694,9 +703,11 @@ function StartWorkflowView({
     getModelContext,
 }: ModernAgentConversationProps) {
     const { t } = useUITranslation();
-    const isCompactStartView = startViewVariant !== 'default';
+    const isCompactStartView = startViewVariant === 'compact' || startViewVariant === 'expanded-composer';
     const isExpandedStartComposer = startViewVariant === 'expanded-composer';
     const canStageFiles = !hideFileUpload;
+    /** Without tools, the field and its button share one row. */
+    const hasStartToolbar = isExpandedStartComposer || canStageFiles || (interactive && !hideApprovalMode);
     const resolvedPlaceholder = placeholder ?? t('agent.typeYourMessage');
     const resolvedStartButtonText = startButtonText ?? t('agent.startAgent');
     const resolvedTitle = title ?? t('agent.startNewConversation');
@@ -705,6 +716,8 @@ function StartWorkflowView({
     const [isSending, setIsSending] = useState(false);
     const [startedAgentRunId, setStartedAgentRunId] = useState<string | null>(null);
     const [pendingStartMessage, setPendingStartMessage] = useState<string | null>(null);
+    /** In the middle until the first message, then at the bottom. */
+    const isCenteredStartView = startViewVariant === 'centered' && !pendingStartMessage;
     const [pendingStartTimestamp, setPendingStartTimestamp] = useState<number | null>(null);
     const [toolApprovalMode, setToolApprovalMode] = useState<AgentToolApprovalMode>(() =>
         normalizeAgentToolApprovalMode(initialToolApprovalMode, interactive),
@@ -1018,8 +1031,10 @@ function StartWorkflowView({
                     fullWidth,
                     hideHeader,
                     headerVariant,
+                    density,
                     hideFileUpload,
                     hideApprovalMode,
+                    hideConnections,
                     autoFocusInput,
                     hideObjectLinking,
                     inputContainerClassName,
@@ -1043,6 +1058,7 @@ function StartWorkflowView({
 
     return (
         <div
+            data-density={density}
             className={cn(
                 'flex flex-col items-center bg-background',
                 isCompactStartView && !isExpandedStartComposer ? '' : 'h-full',
@@ -1055,6 +1071,7 @@ function StartWorkflowView({
                     'relative flex w-full flex-col overflow-hidden border-0',
                     isCompactStartView && !isExpandedStartComposer ? '' : 'h-full',
                     fullWidth ? '' : 'max-w-4xl',
+                    isCenteredStartView && 'justify-center',
                 )}
                 onDragEnter={canStageFiles ? handleDragEnter : undefined}
                 onDragOver={canStageFiles ? handleDragOver : undefined}
@@ -1112,8 +1129,10 @@ function StartWorkflowView({
                 <div
                     className={cn(
                         // `safe`: what is too long for the space starts at its top, and can be scrolled to.
-                        'flex flex-col items-center justify-end-safe bg-background px-4',
-                        isCompactStartView ? 'shrink-0 pt-3' : 'flex-1 overflow-y-auto',
+                        'flex flex-col items-center justify-end-safe bg-background px-4 compact:px-3',
+                        isCompactStartView ? 'shrink-0 pt-3' : 'overflow-y-auto',
+                        // Only as high as the introduction, which is in the middle together with the composer.
+                        isCenteredStartView ? 'min-h-0' : !isCompactStartView && 'flex-1',
                     )}
                 >
                     {pendingStartMessage && pendingStartTimestamp ? (
@@ -1122,11 +1141,14 @@ function StartWorkflowView({
                         <div
                             className={cn(
                                 'mx-auto flex w-full max-w-3xl shrink-0 flex-col justify-end',
-                                isCompactStartView ? '' : 'min-h-full py-8',
+                                isCompactStartView ? '' : 'min-h-full py-8 compact:py-3',
+                                !isCompactStartView && !isCenteredStartView && 'compact:justify-start',
                             )}
                         >
                             {initialMessage && (
-                                <div className="text-[15px] leading-relaxed text-foreground/80">{initialMessage}</div>
+                                <div className="text-[15px] leading-relaxed text-foreground/80 compact:text-sm compact:leading-5 compact:text-muted">
+                                    {initialMessage}
+                                </div>
                             )}
                         </div>
                     )}
@@ -1135,13 +1157,14 @@ function StartWorkflowView({
                 {/* Input Area */}
                 <div
                     className={cn(
-                        'bg-background px-4 pb-safe-area-4 pt-2',
+                        'bg-background px-4 pb-safe-area-4 pt-2 compact:p-2',
                         isExpandedStartComposer ? 'flex min-h-0 flex-1 flex-col' : 'shrink-0',
                     )}
                 >
                     <div
                         className={cn(
                             'mx-auto flex max-w-3xl flex-col gap-3 rounded-2xl border border-border/70 bg-mixer-muted/15 p-3 shadow-lg shadow-black/5',
+                            'compact:gap-1 compact:p-2',
                             // The field has no edge of its own to show the focus.
                             'has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring',
                             isExpandedStartComposer && 'min-h-0 w-full flex-1',
@@ -1193,70 +1216,85 @@ function StartWorkflowView({
                             </div>
                         )}
 
-                        <Textarea
-                            ref={inputRef}
-                            value={inputValue}
-                            onChange={(e) => setInputValue(e.target.value)}
-                            onKeyDown={handleKeyDown}
-                            onPaste={handlePaste}
-                            placeholder={resolvedPlaceholder}
-                            disabled={isSending}
-                            rows={2}
+                        <div
                             className={cn(
-                                'min-h-[72px] resize-none border-0 bg-transparent px-0 py-0 text-sm leading-6 shadow-none focus-visible:ring-0',
-                                // Both variants scroll their own overflow: the expanded composer is a
-                                // fixed-height flex box (adjustTextareaHeight pins it to 100%), and the
-                                // auto-growing one stops growing at 200px. Hiding overflow there left long
-                                // text unscrollable, so the wheel scrolled the surrounding page instead.
-                                // overscroll-contain keeps that from happening at the ends of the text too.
-                                'overflow-y-auto overscroll-contain',
+                                'flex',
+                                hasStartToolbar ? 'flex-col gap-3 compact:gap-1' : 'items-end gap-2',
                                 isExpandedStartComposer && 'min-h-0 flex-1',
-                                inputClassName,
                             )}
-                            style={
-                                isExpandedStartComposer
-                                    ? { minHeight: '72px', maxHeight: 'none' }
-                                    : { minHeight: '72px', maxHeight: '200px' }
-                            }
-                        />
-
-                        <div className="flex items-center justify-between gap-3">
-                            <div className="flex min-w-0 items-center gap-2">
-                                {canStageFiles && (
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        onClick={() => fileInputRef.current?.click()}
-                                        disabled={isSending || stagedFiles.length >= maxFiles}
-                                        aria-label={t('agent.upload')}
-                                        className="rounded-full text-muted"
-                                        title={t('agent.upload')}
-                                    >
-                                        <UploadIcon className="size-4" />
-                                    </Button>
-                                )}
-                                {interactive && !hideApprovalMode && (
-                                    <AgentApprovalModeSelector
-                                        mode={toolApprovalMode}
-                                        onChange={setToolApprovalMode}
-                                        disabled={isSending}
-                                    />
-                                )}
-                            </div>
-                            <Button
-                                onClick={startWorkflowWithMessage}
-                                disabled={!inputValue.trim() || isSending}
-                                variant="ghost"
-                                size="icon"
+                        >
+                            <Textarea
+                                ref={inputRef}
+                                value={inputValue}
+                                onChange={(e) => setInputValue(e.target.value)}
+                                onKeyDown={handleKeyDown}
+                                onPaste={handlePaste}
+                                placeholder={resolvedPlaceholder}
+                                disabled={isSending}
+                                rows={hasStartToolbar ? 2 : 1}
                                 className={cn(
-                                    'size-9 rounded-full border border-border/60 bg-foreground text-background shadow-sm',
-                                    'hover:bg-foreground/90 hover:text-background',
-                                    'disabled:bg-mixer-muted/25 disabled:text-muted disabled:opacity-100',
+                                    'resize-none border-0 bg-transparent px-0 text-sm leading-6 shadow-none focus-visible:ring-0 compact:leading-5',
+                                    hasStartToolbar
+                                        ? 'min-h-[72px] py-0 compact:min-h-10'
+                                        : // As high as the button, so that one line is in the middle of it.
+                                          'min-h-9 min-w-0 flex-1 py-1.5 compact:min-h-7 compact:py-1',
+                                    // Both variants scroll their own overflow: the expanded composer is a
+                                    // fixed-height flex box (adjustTextareaHeight pins it to 100%), and the
+                                    // auto-growing one stops growing at 200px. Hiding overflow there left long
+                                    // text unscrollable, so the wheel scrolled the surrounding page instead.
+                                    // overscroll-contain keeps that from happening at the ends of the text too.
+                                    'overflow-y-auto overscroll-contain',
+                                    isExpandedStartComposer && 'min-h-0 flex-1',
+                                    inputClassName,
                                 )}
-                                title={resolvedStartButtonText}
-                            >
-                                {isSending ? <Spinner size="sm" /> : <ArrowUpIcon className="size-4" />}
-                            </Button>
+                                style={
+                                    isExpandedStartComposer
+                                        ? { minHeight: '72px', maxHeight: 'none' }
+                                        : {
+                                              minHeight: hasStartToolbar && density !== 'compact' ? '72px' : undefined,
+                                              maxHeight: '200px',
+                                          }
+                                }
+                            />
+
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="flex min-w-0 items-center gap-2">
+                                    {canStageFiles && (
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => fileInputRef.current?.click()}
+                                            disabled={isSending || stagedFiles.length >= maxFiles}
+                                            aria-label={t('agent.upload')}
+                                            className="rounded-full text-muted"
+                                            title={t('agent.upload')}
+                                        >
+                                            <UploadIcon className="size-4" />
+                                        </Button>
+                                    )}
+                                    {interactive && !hideApprovalMode && (
+                                        <AgentApprovalModeSelector
+                                            mode={toolApprovalMode}
+                                            onChange={setToolApprovalMode}
+                                            disabled={isSending}
+                                        />
+                                    )}
+                                </div>
+                                <Button
+                                    onClick={startWorkflowWithMessage}
+                                    disabled={!inputValue.trim() || isSending}
+                                    variant="ghost"
+                                    size="icon"
+                                    className={cn(
+                                        'size-9 rounded-full border border-border/60 bg-foreground text-background shadow-sm compact:size-7',
+                                        'hover:bg-foreground/90 hover:text-background',
+                                        'disabled:bg-mixer-muted/25 disabled:text-muted disabled:opacity-100',
+                                    )}
+                                    title={resolvedStartButtonText}
+                                >
+                                    {isSending ? <Spinner size="sm" /> : <ArrowUpIcon className="size-4" />}
+                                </Button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1292,6 +1330,7 @@ function ModernAgentConversationInner({
     hideObjectLinking,
     // Section visibility
     hideHeader,
+    density,
     headerVariant = 'full',
     hideMessageInput,
     failedAction,
@@ -1300,6 +1339,7 @@ function ModernAgentConversationInner({
     showRightPanel: showRightPanelProp = true,
     hideFileUpload,
     hideApprovalMode = false,
+    hideConnections = false,
     autoFocusInput = true,
     showArtifacts = false,
     hideDocumentPanel: _hideDocumentPanel,
@@ -3011,11 +3051,13 @@ function ModernAgentConversationInner({
                                             ) : undefined
                                         }
                                         mcpSlot={
-                                            <McpConnectionsActionMenu
-                                                disabledCollections={mcpDisabled}
-                                                onChange={handleMcpDisabledChange}
-                                                onConnectionChange={handleMcpConnectionChange}
-                                            />
+                                            hideConnections ? undefined : (
+                                                <McpConnectionsActionMenu
+                                                    disabledCollections={mcpDisabled}
+                                                    onChange={handleMcpDisabledChange}
+                                                    onConnectionChange={handleMcpConnectionChange}
+                                                />
+                                            )
                                         }
                                         disabled={isUploading || !isPlaybackLive}
                                         isSending={isSending || isUploading}
@@ -3066,6 +3108,7 @@ function ModernAgentConversationInner({
                     {/* biome-ignore lint/a11y/noStaticElementInteractions: drag/drop target only; file selection is also exposed via the upload button. */}
                     <div
                         ref={conversationLayoutRef}
+                        data-density={density}
                         className={cn(
                             'flex flex-col lg:flex-row gap-2 w-full h-full relative overflow-hidden',
                             canUploadFiles && isDragOver && 'ring-2 ring-info ring-inset',

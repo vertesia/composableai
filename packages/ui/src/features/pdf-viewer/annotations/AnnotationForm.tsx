@@ -1,11 +1,13 @@
 import { Button, Input, Textarea } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { Move } from 'lucide-react';
-import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { isFocusLost } from './focus.js';
 import { MentionTextarea } from './MentionTextarea.js';
 import { hasMentionStart, mentionsIn } from './mentions.js';
-import type { PdfAnnotation, PdfAnnotationMention, PdfAnnotations } from './types.js';
+import { TimeField } from './TimeField.js';
+import { formatTime, PlayerContext, parseTime } from './time.js';
+import type { PdfAnnotation, PdfAnnotationMention, PdfAnnotations, PdfAnnotationTime } from './types.js';
 import { ANNOTATION_COLORS, type AnnotationEditor, type WrittenText } from './useAnnotationEditor.js';
 
 interface AnnotationFormProps {
@@ -17,6 +19,8 @@ interface AnnotationFormProps {
     mentions?: PdfAnnotationMention[];
     isRequired: boolean;
     color?: string;
+    /** Of one on a video or a sound. */
+    time?: PdfAnnotationTime;
     /** Of a redaction mark, which has a reason and no color. */
     reason?: { text: string; maxLength?: number; choices?: string[] };
     maxLength?: number;
@@ -59,6 +63,7 @@ export function AnnotationForm({
     mentions: savedMentions = [],
     isRequired,
     color: savedColor,
+    time: savedTime,
     reason: savedReason,
     maxLength,
     onFindPeople,
@@ -80,9 +85,26 @@ export function AnnotationForm({
         : savedMentions;
     const { value: color, set: setColor, ...colorField } = useField(savedColor);
     const { value: reason, set: setReason, ...reasonField } = useField(savedReason?.text ?? '');
+    const start = useField(savedTime ? formatTime(savedTime.start) : '');
+    const end = useField(savedTime?.end === undefined ? '' : formatTime(savedTime.end));
+    // One that the user did not change keeps its precision.
+    const startTime = start.hasChanges ? parseTime(start.value) : savedTime?.start;
+    const endTime = end.hasChanges ? parseTime(end.value) : savedTime?.end;
+    const isEndMissing = !end.value.trim();
+    const time = startTime === undefined ? undefined : { start: startTime, ...(isEndMissing ? {} : { end: endTime }) };
+    const duration = useContext(PlayerContext)?.duration;
+    let startError: string | undefined;
+    if (savedTime && startTime === undefined) startError = t('pdf.timeInvalid');
+    else if (start.hasChanges && startTime !== undefined && duration !== undefined && startTime > duration)
+        startError = t('pdf.startAfterEnd', { time: formatTime(duration) });
+    let endError: string | undefined;
+    if (savedTime && !isEndMissing) {
+        if (endTime === undefined) endError = t('pdf.timeInvalid');
+        else if (startTime !== undefined && endTime <= startTime) endError = t('pdf.endBeforeStart');
+    }
     const [isSaving, setIsSaving] = useState(false);
     /** Whether saving would replace what someone else saved. */
-    const isChanged = !isSaving && (written.isConflict || colorField.isConflict || reasonField.isConflict);
+    const isChanged = !isSaving && [written, colorField, reasonField, start, end].some(({ isConflict }) => isConflict);
     /** Who is told: a person can be chosen for a name that was there before. */
     const usersOf = (written: string, chosen: readonly PdfAnnotationMention[] = []) =>
         mentionsIn(written, chosen)
@@ -92,6 +114,8 @@ export function AnnotationForm({
         written.hasChanges ||
         colorField.hasChanges ||
         reasonField.hasChanges ||
+        start.hasChanges ||
+        end.hasChanges ||
         (written.isTouched && usersOf(text, mentions) !== usersOf(savedText, savedMentions));
     const isUnsaved = isSaving || hasChanges;
     useLayoutEffect(() => {
@@ -127,7 +151,7 @@ export function AnnotationForm({
     }, [isSaving]);
 
     const isStamp = shape?.type === 'stamp';
-    const isMissing = isRequired && !text.trim();
+    const isMissing = (isRequired && !text.trim()) || startError !== undefined || endError !== undefined;
     // What is typed while it is saved would not be.
     const field = {
         dir: 'auto',
@@ -157,6 +181,7 @@ export function AnnotationForm({
                 await onSave({
                     text: text.trim(),
                     mentions: mentionsIn(text, mentions),
+                    ...(savedTime ? { time } : {}),
                     ...(savedReason ? { reason: reason.trim() } : { color }),
                 });
                 setIsSaving(false);
@@ -173,6 +198,25 @@ export function AnnotationForm({
                     <p dir="auto" className="whitespace-pre-wrap wrap-break-word">
                         {savedText}
                     </p>
+                </div>
+            )}
+            {savedTime && (
+                <div className="grid grid-cols-2 gap-2">
+                    <TimeField
+                        label={t('pdf.startTime')}
+                        value={start.value}
+                        onChange={start.set}
+                        error={startError}
+                        readOnly={isSaving}
+                    />
+                    <TimeField
+                        label={t('pdf.endTime')}
+                        placeholder={t('pdf.endTimePlaceholder')}
+                        value={end.value}
+                        onChange={end.set}
+                        error={endError}
+                        readOnly={isSaving}
+                    />
                 </div>
             )}
             {savedReason && (

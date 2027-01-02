@@ -472,11 +472,13 @@ export function findAt<T extends { shape: PdfAnnotationShape }>(
         }
         return displayedParts(shape, page)
             .filter(([x0, y0, x1, y1]) => {
-                const marginX = Math.max(0, (minSide - (x1 - x0)) / 2);
-                const marginY = Math.max(0, (minSide - (y1 - y0)) / 2);
+                // One point more, for the outer half of the line around it.
+                const border = shape.type === 'circle' || shape.type === 'square' ? 1 : 0;
+                const marginX = Math.max(0, (minSide - (x1 - x0)) / 2) + border;
+                const marginY = Math.max(0, (minSide - (y1 - y0)) / 2) + border;
                 if (shape.type === 'circle') {
-                    // Not the corners around it. One point more, for the outer half of its line.
-                    const [rx, ry] = [(x1 - x0) / 2 + marginX + 1, (y1 - y0) / 2 + marginY + 1];
+                    // Not the corners around it.
+                    const [rx, ry] = [(x1 - x0) / 2 + marginX, (y1 - y0) / 2 + marginY];
                     return Math.hypot((x - (x0 + x1) / 2) / rx, (y - (y0 + y1) / 2) / ry) <= 1;
                 }
                 // One that covers its page would take each click on it: only its border does.

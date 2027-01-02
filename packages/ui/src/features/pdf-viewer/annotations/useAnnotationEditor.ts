@@ -40,6 +40,7 @@ import type {
     PdfAnnotationReply,
     PdfAnnotationShape,
     PdfAnnotations,
+    PdfAnnotationTime,
     PdfAnnotationTool,
     PdfRedactionPattern,
     PdfRedactionSearch,
@@ -57,7 +58,7 @@ export const ANNOTATION_COLORS = {
 /** Of the words that a mark keeps, in characters. */
 const MAX_QUOTE_LENGTH = 1000;
 
-export const DEFAULT_COLORS: Record<PdfAnnotationShape['type'], string> = {
+export const DEFAULT_COLORS: Record<PdfAnnotationDrawing['shape']['type'], string> = {
     highlight: ANNOTATION_COLORS.yellow,
     underline: ANNOTATION_COLORS.red,
     strikeout: ANNOTATION_COLORS.red,
@@ -72,6 +73,7 @@ export const DEFAULT_COLORS: Record<PdfAnnotationShape['type'], string> = {
     stamp: ANNOTATION_COLORS.red,
     'redact-text': ANNOTATION_COLORS.red,
     'redact-area': ANNOTATION_COLORS.red,
+    moment: ANNOTATION_COLORS.yellow,
 };
 
 /** Whether the user writes a text right after placing it. */
@@ -80,6 +82,9 @@ export const isTextTool = (tool: PdfAnnotationTool | undefined) =>
 
 /** Whether an annotation shows its text on the page: it is nothing without one. */
 export const showsText = ({ type }: PdfAnnotation['shape']) => type === 'freetext' || type === 'stamp';
+
+/** Whether an annotation is nothing without a text. */
+export const needsText = (shape: PdfAnnotation['shape']) => showsText(shape) || shape.type === 'moment';
 
 /** The smallest side of what can be clicked, in CSS pixels: WCAG 2.2, criterion 2.5.8. */
 const MIN_TARGET = 24;
@@ -111,6 +116,7 @@ export interface WrittenText {
     text: string;
     color?: string;
     mentions: PdfAnnotationMention[];
+    time?: PdfAnnotationTime;
     /** Of a redaction mark. */
     reason?: string;
 }
@@ -124,13 +130,23 @@ interface WrittenReply {
 export type DrawnAnnotation = PdfAnnotation & { shape: PdfAnnotationShape };
 
 function isDrawn(annotation: PdfAnnotation): annotation is DrawnAnnotation {
-    return !annotation.isOnEarlierFile && annotation.shape.type !== 'other';
+    return !annotation.isOnEarlierFile && !['other', 'moment'].includes(annotation.shape.type);
 }
 
 /** Whether something is selected: an empty selection is where the user clicked last. */
 function selectedRange(): Range | undefined {
     const selection = document.getSelection();
     return selection?.rangeCount && !selection.isCollapsed ? selection.getRangeAt(0) : undefined;
+}
+
+/** For a video: what is drawn belongs to one of its pictures. */
+export interface PicturesInTime {
+    /** Whether the picture of this time is the one on the screen. */
+    isShown: (time: PdfAnnotationTime | undefined) => boolean;
+    /** Called when a tool starts, for a new drawing or to give `annotation` another place. */
+    onStart: (annotation?: PdfAnnotation) => void;
+    /** Of what is drawn with the tool. */
+    getTime: () => PdfAnnotationTime | undefined;
 }
 
 /** What the user is doing with the annotations of a PDF, for its tools, its pages and its list. */
@@ -142,6 +158,7 @@ export function useAnnotationEditor(
     scrollRef: RefObject<HTMLElement | null>,
     /** The part of the viewer that is drawn elsewhere on the page. */
     headerContainer?: HTMLElement | null,
+    inTime?: PicturesInTime,
 ) {
     const { t } = useUITranslation();
     const toast = useToast();
@@ -188,7 +205,13 @@ export function useAnnotationEditor(
     /** Whether what the user adds is a draft. */
     const [addsDrafts, setAddsDrafts] = useState(false);
     /** Whether the list shows the redaction marks, or the annotations. */
-    const [listsRedactions, setListsRedactions] = useState(false);
+    const [listsRedactions, setHasRedactionList] = useState(false);
+    /** Whether the conversation with the agent is there in place of the redaction marks. */
+    const [hasAgentView, setHasAgentView] = useState(false);
+    const setListsRedactions = (isRedactions: boolean) => {
+        setHasRedactionList(isRedactions);
+        setHasAgentView(false);
+    };
     const [hasAssistant, setHasAssistant] = useState(false);
     /** The redaction marks that the user rejected, until they ask an agent about them. */
     const [rejectedIds, setRejectedIds] = useState<readonly string[]>([]);
@@ -216,6 +239,8 @@ export function useAnnotationEditor(
     }, []);
     /** Drops what the pointer is drawing, while it is pressed. */
     const cancelDrag = useRef<() => void>(undefined);
+    /** Whether a finger was the last to press a page. */
+    const isByFinger = useRef(false);
     /** The annotation that its page brings into view, once. */
     const toReveal = useRef<string>(undefined);
     const [revealCount, setRevealCount] = useState(0);
@@ -246,8 +271,12 @@ export function useAnnotationEditor(
     const [hadOnlyRedactions, setHadOnlyRedactions] = useState(hasOnlyRedactions);
     if (hadOnlyRedactions !== hasOnlyRedactions) {
         setHadOnlyRedactions(hasOnlyRedactions);
-        if (hadOnlyRedactions && isListOpen && !annotations?.canAdd) setListsRedactions(true);
+        if (hadOnlyRedactions && isListOpen && !annotations?.canAdd) setHasRedactionList(true);
     }
+    const showsAgent =
+        hasAgentView &&
+        (listsRedactions || hasOnlyRedactions) &&
+        annotations?.redactions?.renderAssistant !== undefined;
     const listed = useMemo(() => {
         const used = [editedId, writtenId, movingId];
         return [...(items ?? []), ...(heldEdit ? [heldEdit] : [])].filter(
@@ -260,9 +289,19 @@ export function useAnnotationEditor(
         const isMatch = matcherOf(filter);
         return listed.filter((item) => item.redaction || used.includes(item.id) || isMatch(item));
     }, [listed, filter, keptIds, editedId, writtenId, movingId]);
+    const isInTime = inTime?.isShown;
+    /** Whether what the drawing is on is on the screen: always, except on a video. */
+    const isOnScreen = useCallback(
+        ({ time }: Pick<PdfAnnotationDrawing, 'time'>) => !isInTime || isInTime(time),
+        [isInTime],
+    );
     const drawn = useMemo(
-        () => shown.filter(isDrawn).map((item) => (item.id === moved?.id ? { ...item, ...moved } : item)),
-        [shown, moved],
+        () =>
+            shown
+                .filter(isDrawn)
+                .filter(isOnScreen)
+                .map((item) => (item.id === moved?.id ? { ...item, ...moved } : item)),
+        [shown, moved, isOnScreen],
     );
 
     // The annotation may be gone, deleted here or by someone else.
@@ -290,7 +329,8 @@ export function useAnnotationEditor(
 
     const create = async (drawing: PdfAnnotationDrawing) => {
         if (!annotations) return false;
-        const isRedaction = isRedactionTool(drawing.shape.type);
+        const { type } = drawing.shape;
+        const isRedaction = type !== 'moment' && isRedactionTool(type);
         setSaving((current) => [...current, drawing]);
         const isSaved = await save(
             async () => {
@@ -298,7 +338,7 @@ export function useAnnotationEditor(
                 const id = await annotations.onCreate(isDraft ? { ...drawing, isDraft } : drawing);
                 setMessage(isRedaction ? t('pdf.redactionAdded') : t('pdf.annotationAdded'));
                 keep(id, isRedaction);
-                if (isTextTool(drawing.shape.type)) setSelectedId(id);
+                if (type === 'moment' || isTextTool(type)) setSelectedId(id);
             },
             isRedaction ? t('pdf.redactionNotSaved') : undefined,
         );
@@ -309,7 +349,7 @@ export function useAnnotationEditor(
     const change = async (annotation: PdfAnnotation, changes: Partial<PdfAnnotationDrawing>) => {
         if (!annotations) return false;
         const { page = annotation.page, shape } = changes;
-        const place = shape && { id: annotation.id, page, shape };
+        const place = shape && shape.type !== 'moment' ? { id: annotation.id, page, shape } : undefined;
         if (place) setMoved(place);
         const isRedaction = annotation.redaction !== undefined;
         keep(annotation.id, isRedaction);
@@ -342,6 +382,7 @@ export function useAnnotationEditor(
     const start = (next: PdfAnnotationTool, annotation?: PdfAnnotation) => {
         finish();
         if (isTextTool(next) && !annotation) closeForm();
+        inTime?.onStart(annotation);
         // The current page can be the next one, still below the view.
         toFocus.current = annotation?.page ?? mostVisible(pages.current, scrollRef.current);
         setTool(next);
@@ -357,8 +398,18 @@ export function useAnnotationEditor(
         if (tool && !canUseTool) stop();
     }, [tool, canUseTool, stop]);
 
+    /** Asks for the text of something new, in the list. */
+    const startDraft = (drawing: PdfAnnotationDrawing) => {
+        stop();
+        setDraft(drawing);
+        setSelectedId(undefined);
+        // Its form is in this list.
+        setListsRedactions(false);
+        setIsListOpen(true);
+    };
+
     /** Ends a drawing: the tool stays on for the next one, unless its text comes next. */
-    const place = (drawing: PdfAnnotationDrawing) => {
+    const place = (drawing: PdfAnnotationDrawing & { shape: PdfAnnotationShape }) => {
         const { type } = drawing.shape;
         // Text that is still selected can be marked while another tool draws.
         if (!isMarkTool(type) || tool === type) {
@@ -371,30 +422,25 @@ export function useAnnotationEditor(
             const { page, shape, quote } = drawing;
             void change(moving, quote ? { page, shape, quote } : { page, shape });
         } else if (isTextTool(type)) {
-            stop();
-            setDraft(drawing);
-            setSelectedId(undefined);
-            // Its form is in this list.
-            setListsRedactions(false);
-            setIsListOpen(true);
+            startDraft(drawing);
         } else {
             void create(drawing);
         }
     };
 
-    const newRedaction = (page: number, shape: PdfAnnotationShape): PdfAnnotationDrawing => ({
+    const newRedaction = (page: number, shape: PdfAnnotationShape) => ({
         page,
         shape,
         // Not one that is left from a field that is gone.
         reason: (newReasonFields.current > 0 && newReason.trim()) || undefined,
     });
 
-    const placeShape = (page: number, shape: PdfAnnotationShape, quote?: string) =>
-        place(
-            isRedactionTool(shape.type)
-                ? newRedaction(page, shape)
-                : { page, shape, color: DEFAULT_COLORS[shape.type], ...(quote ? { quote } : {}) },
-        );
+    const placeShape = (page: number, shape: PdfAnnotationShape, quote?: string) => {
+        if (isRedactionTool(shape.type)) return place(newRedaction(page, shape));
+        const time = inTime?.getTime();
+        const color = DEFAULT_COLORS[shape.type];
+        place({ page, shape, color, ...(quote ? { quote } : {}), ...(time ? { time } : {}) });
+    };
 
     /** Saves what is drawn so far, if it is something. */
     const placeSketch = () => {
@@ -446,6 +492,13 @@ export function useAnnotationEditor(
         placeShape(page, { type, quads: quadsOf(displayed, shown.turned) }, quote);
         document.getSelection()?.removeAllRanges();
         return true;
+    };
+    /** The text that a finger selected to mark it with this tool: the browser sends no event of a mouse for it. */
+    const rangeToMark = () => (isMarkTool(tool) && isByFinger.current ? selectedRange() : undefined);
+    const markSelected = () => {
+        const range = rangeToMark();
+        if (!range || !isMarkTool(tool)) return false;
+        return mark(tool, range);
     };
 
     const twoPointTool = twoPointToolOf(tool, moving !== undefined);
@@ -668,6 +721,12 @@ export function useAnnotationEditor(
         listsRedactions: hasOnlyRedactions || (listsRedactions && annotations?.redactions !== undefined),
         hasOnlyRedactions,
         setListsRedactions,
+        /** Whether the conversation with the agent is shown. The marks count as listed then: it is about them. */
+        showsAgent,
+        showAgent() {
+            setHasRedactionList(true);
+            setHasAgentView(true);
+        },
         rejectedIds,
         forgetRejected: () => setRejectedIds([]),
         newReason,
@@ -675,7 +734,9 @@ export function useAnnotationEditor(
         /** For a field of {@link newReason} that appears. Returns what to call when it goes. */
         showNewReason,
         writtenReply,
+        /** Those that are on the screen or, on the pages of a document, those that can be drawn. */
         drawn,
+        isOnScreen,
         tool,
         drawBetween,
         moving,
@@ -699,6 +760,8 @@ export function useAnnotationEditor(
         pages,
         setGeometry,
         cancelDrag,
+        isByFinger,
+        hasTextToMark: () => rangeToMark() !== undefined,
         scrollRef,
         toReveal,
         toFocus,
@@ -794,12 +857,22 @@ export function useAnnotationEditor(
         },
         start,
         stop,
-        finish,
+        /** Ends the use of a tool, for the user. */
+        finish() {
+            markSelected();
+            finish();
+        },
         change,
         addPoint,
         addStep,
         announce,
         placeShape,
+        /** Starts a comment on a moment or a part of a video or a sound. */
+        startComment(time: PdfAnnotationTime) {
+            finish();
+            closeForm();
+            startDraft({ page: 1, shape: { type: 'moment' }, time, color: DEFAULT_COLORS.moment });
+        },
         /** Marks the selected text, or turns the tool on or off when there is none. */
         toggleTool(next: PdfAnnotationTool) {
             if (isRedactionTool(next)) {
@@ -807,8 +880,10 @@ export function useAnnotationEditor(
                 setListsRedactions(true);
                 setIsListOpen(true);
             }
+            // What was selected with another tool is for that one.
+            const isMarked = markSelected();
             const range = selectedRange();
-            if (range && isMarkTool(next) && mark(next, range)) return;
+            if (!isMarked && range && isMarkTool(next) && mark(next, range)) return;
             if (tool === next && !moving) finish();
             else start(next);
         },
@@ -819,7 +894,9 @@ export function useAnnotationEditor(
             if (tool) return;
             const hit = annotationAt(page, x, y);
             setSelectedId(hit?.id);
-            if (hit && !(isWriting && isUnsaved)) listOf(hit);
+            // The user can tell the agent about the mark that they choose, while they see the conversation.
+            const staysWithAgent = showsAgent && isListOpen && hit?.redaction;
+            if (hit && !(isWriting && isUnsaved) && !staysWithAgent) listOf(hit);
             clearTimeout(listTimer.current);
             if (clickCount === 2 && hit?.canEdit && !(isWriting && isUnsaved)) {
                 // The word under it is not what the user wants.

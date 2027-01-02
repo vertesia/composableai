@@ -37,8 +37,8 @@ import { FilterBar } from './FilterBar.js';
 import { matcherOf, NO_FILTER } from './filter.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
-import { RedactionSearchPanel, SearchState, usePatternNames } from './RedactionSearch.js';
-import type { PdfAnnotation, PdfRedactionAssistantView, PdfRedactionStatus, PdfRedactions } from './types.js';
+import { RedactionSearchPanel, usePatternNames } from './RedactionSearch.js';
+import type { PdfAnnotation, PdfRedactionStatus, PdfRedactions } from './types.js';
 import type { AnnotationEditor } from './useAnnotationEditor.js';
 
 interface RedactionListProps {
@@ -47,6 +47,9 @@ interface RedactionListProps {
     currentPage: number;
     /** Once the PDF is read. */
     pageCount?: number;
+    onShowAgent: () => void;
+    /** Shows the conversation with the agent too, and sends it a message of the user. */
+    onAskAgent: (text: string) => void;
     className?: string;
 }
 
@@ -60,21 +63,22 @@ const foundKeyOf = ({ redaction }: PdfAnnotation) => {
 };
 
 /** What someone wants removed from the document, in the order of its pages, to decide on each. */
-export function RedactionList({ editor, onShowPage, currentPage, pageCount, className }: RedactionListProps) {
+export function RedactionList({
+    editor,
+    onShowPage,
+    currentPage,
+    pageCount,
+    onShowAgent,
+    onAskAgent,
+    className,
+}: RedactionListProps) {
     const { t } = useUITranslation();
     const { redactions } = editor.annotations ?? {};
     const listRef = useRef<HTMLElement>(null);
     const [filter, setFilter] = useState<PdfRedactionStatus>();
     const [search, setSearch] = useState(NO_FILTER);
     const [toDelete, setToDelete] = useState<PdfAnnotation>();
-    const [isAssistantOpen, setIsAssistantOpen] = useState(true);
     const hasAgent = redactions?.renderAssistant !== undefined;
-    // From the first time that the marks are shown. Then it stays, hidden: it tells when the agent changed the marks.
-    const { hasAssistant, setHasAssistant, listsRedactions } = editor;
-    useEffect(() => {
-        if (hasAgent && listsRedactions && !hasAssistant) setHasAssistant(true);
-    }, [hasAgent, listsRedactions, hasAssistant, setHasAssistant]);
-    const [request, setRequest] = useState<PdfRedactionAssistantView['request']>();
     const deletedId = useRef<string>(undefined);
     const allMarks = editor.shown.filter(({ redaction }) => redaction !== undefined).sort((a, b) => a.page - b.page);
     const isMatch = matcherOf(search);
@@ -154,24 +158,18 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
     }
     const entries = [...Map.groupBy(current, (mark) => (mark.id === edited?.id ? edited.place : placeOf(mark)))];
     const searches = redactions?.searches;
-    // Without marks, the conversation has all the room.
-    const hasContent = !hasAgent || allMarks.length > 0 || searches?.latest !== undefined;
-    // It is open then, and stays so when the agent adds a mark.
-    if (!hasContent && !isAssistantOpen) setIsAssistantOpen(true);
-    const list = (
-        <div
-            className={
-                // Not displayed, but there: the state of a search is only read aloud where it changes.
-                !hasContent && !redactions?.notice
-                    ? 'sr-only'
-                    : cn(
-                          'flex shrink-0 flex-col gap-2 overflow-y-auto p-2 text-sm',
-                          // Room for a mark, also where the conversation leaves none: then both scroll.
-                          hasContent && 'min-h-40 flex-1',
-                      )
-            }
+    return (
+        <section
+            ref={listRef}
+            tabIndex={-1}
+            aria-label={t('pdf.redactions')}
+            className={cn(
+                'flex flex-col gap-2 overflow-y-auto p-2 text-sm outline-none',
+                'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                className,
+            )}
         >
-            {redactions && hasContent && (
+            {redactions && (
                 <div className="flex items-center gap-1">
                     <p className={cn('min-w-0 flex-1 text-xs', allMarks.length > 0 ? 'text-attention' : 'text-muted')}>
                         {allMarks.length > 0 ? t('pdf.redactionsRemoveNothing') : t('pdf.noRedactions')}
@@ -183,8 +181,7 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
             {searches && !hasAgent && (searches.onStart || searches.latest) && (
                 <RedactionSearchPanel editor={editor} searches={searches} onShowPage={onShowPage} />
             )}
-            {searches && hasAgent && <SearchState editor={editor} search={searches.latest} onShowPage={onShowPage} />}
-            {redactions?.pagesSeen && pageCount !== undefined && hasContent && (
+            {redactions?.pagesSeen && pageCount !== undefined && (
                 <PagesToOpen
                     pagesSeen={redactions.pagesSeen}
                     pageCount={pageCount}
@@ -194,29 +191,23 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                 />
             )}
             {redactions?.onDecide && <AcceptMust editor={editor} marks={foundAndShown} listRef={listRef} />}
-            {redactions?.renderAssistant && (
-                <AskSimilar
-                    listRef={listRef}
-                    editor={editor}
-                    marks={allMarks}
-                    onAsk={(text) => {
-                        setIsAssistantOpen(true);
-                        setRequest({ text });
-                    }}
-                />
+            {hasAgent && allMarks.length === 0 && (
+                <Button variant="outline" size="sm" className="self-start" onClick={onShowAgent}>
+                    <Bot />
+                    {t('pdf.redactWithAgent')}
+                </Button>
             )}
-            {hasContent && (
-                <FilterBar
-                    filter={search}
-                    onChange={(next) => {
-                        setSearch(next);
-                        editor.forgetKeptMarks();
-                    }}
-                    label={t('pdf.findRedaction')}
-                    items={allMarks}
-                    count={foundAndShown.length}
-                />
-            )}
+            {hasAgent && <AskSimilar editor={editor} marks={allMarks} onAsk={onAskAgent} />}
+            <FilterBar
+                filter={search}
+                onChange={(next) => {
+                    setSearch(next);
+                    editor.forgetKeptMarks();
+                }}
+                label={t('pdf.findRedaction')}
+                items={allMarks}
+                count={foundAndShown.length}
+            />
             {marks.length > 0 && (
                 <div className="flex flex-wrap gap-1">
                     {filters.map(({ status, label }) => (
@@ -266,94 +257,7 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                     deletedId.current = id;
                 }}
             />
-        </div>
-    );
-    return (
-        <section
-            ref={listRef}
-            tabIndex={-1}
-            aria-label={t('pdf.redactions')}
-            className={cn(
-                'relative flex flex-col overflow-y-auto outline-none',
-                'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                className,
-            )}
-        >
-            {list}
-            {redactions?.renderAssistant && hasAssistant && (
-                <Assistant
-                    render={redactions.renderAssistant}
-                    view={{ page: currentPage, selected: allMarks.find(({ id }) => id === editor.selectedId), request }}
-                    isAlone={!hasContent}
-                    actions={!hasContent && <MoreActions redactions={redactions} />}
-                    isOpen={isAssistantOpen}
-                    onOpenChange={setIsAssistantOpen}
-                />
-            )}
         </section>
-    );
-}
-
-interface AssistantProps {
-    render: NonNullable<PdfRedactions['renderAssistant']>;
-    view: PdfRedactionAssistantView;
-    /** There is nothing else to look at yet. */
-    isAlone: boolean;
-    /** In the title row. */
-    actions?: ReactNode;
-    isOpen: boolean;
-    onOpenChange: (isOpen: boolean) => void;
-}
-
-/** The conversation with an agent, under the marks that both work on. Closed, it keeps what the user is writing. */
-function Assistant({ render, view, isAlone, actions, isOpen, onOpenChange }: AssistantProps) {
-    const { t } = useUITranslation();
-    const id = useId();
-    const [titleBar, setTitleBar] = useState<HTMLElement | null>(null);
-    const Chevron = isOpen ? ChevronDown : ChevronRight;
-    return (
-        <div
-            className={cn(
-                'flex flex-col',
-                isAlone ? 'flex-1' : 'border-t border-border',
-                !isAlone && isOpen && 'h-1/2',
-                // Room for the message box: a lower panel scrolls.
-                isOpen && 'min-h-72',
-                'shrink-0',
-            )}
-        >
-            <div className="flex shrink-0 items-center gap-1 p-1">
-                {isAlone ? (
-                    <span className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1 text-sm font-medium">
-                        <Bot className="size-4 shrink-0" />
-                        {t('pdf.redactWithAgent')}
-                    </span>
-                ) : (
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-auto min-w-0 flex-1 justify-start text-start whitespace-normal"
-                        aria-expanded={isOpen}
-                        aria-controls={id}
-                        onClick={() => onOpenChange(!isOpen)}
-                    >
-                        <Chevron />
-                        <Bot />
-                        {t('pdf.redactWithAgent')}
-                    </Button>
-                )}
-                <div ref={setTitleBar} className={cn('flex shrink-0', !isOpen && 'hidden')} />
-                {actions}
-            </div>
-            <section
-                id={id}
-                aria-label={t('pdf.redactWithAgent')}
-                // In a narrow window, a conversation fixes its message box to the window: here, to this panel.
-                className={cn('min-h-0 flex-1 overflow-hidden contain-layout', !isOpen && 'hidden')}
-            >
-                {render({ ...view, titleBar })}
-            </section>
-        </div>
     );
 }
 
@@ -395,12 +299,10 @@ interface AskSimilarProps {
     editor: AnnotationEditor;
     marks: PdfAnnotation[];
     onAsk: (text: string) => void;
-    /** Gets the focus once the button is gone. */
-    listRef: RefObject<HTMLElement | null>;
 }
 
 /** Once the user rejected what a search found, offers to let the agent look for the rest of that kind. */
-function AskSimilar({ editor, marks, onAsk, listRef }: AskSimilarProps) {
+function AskSimilar({ editor, marks, onAsk }: AskSimilarProps) {
     const { t } = useUITranslation();
     const nameOf = useFoundName();
     const rejected = marks.filter(
@@ -423,7 +325,6 @@ function AskSimilar({ editor, marks, onAsk, listRef }: AskSimilarProps) {
             onClick={() => {
                 onAsk(t('pdf.similarRequest', { names: [...names].slice(0, NAMES_ASKED).join(', ') }));
                 editor.forgetRejected();
-                listRef.current?.focus();
             }}
         >
             <Bot />
@@ -686,11 +587,12 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
             else leave.current();
         };
     }, [isDeciding]);
-    // Chosen on its page: the item may be out of view in the list.
+    // Chosen on its page: the item may be out of view in the list, or the list hidden by another one.
+    const isListShown = editor.listsRedactions && !editor.showsAgent;
     // biome-ignore lint/correctness/useExhaustiveDependencies: the selected one can be revealed again
     useEffect(() => {
-        if (isSelected) itemRef.current?.scrollIntoView({ block: 'nearest' });
-    }, [isSelected, editor.revealCount]);
+        if (isSelected && isListShown) itemRef.current?.scrollIntoView({ block: 'nearest' });
+    }, [isSelected, isListShown, editor.revealCount]);
     useFocusAfter(isEdited, editRef);
     // Someone else deleted it, and its form was all that was left of it.
     useEffect(() => {
@@ -711,7 +613,7 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
     const name = useAnnotationName()(mark);
     const foundName = useFoundName()(mark);
     const label = (action: string) => `${action}: ${name}`;
-    const canShow = !isOnEarlierFile && shape.type !== 'other';
+    const canShow = !isOnEarlierFile && shape.type !== 'other' && shape.type !== 'moment';
     const goTo = () => {
         editor.reveal(mark);
         onShowPage(page);

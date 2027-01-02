@@ -1,4 +1,4 @@
-import { waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import type { ContentObject, TranscriptSegment } from '@vertesia/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
@@ -130,4 +130,18 @@ describe('VideoPanel captions', () => {
             'https://signed.example/webinar.en.vtt',
         ]);
     });
+});
+
+it('does not play the file that was replaced, when its address comes last', async () => {
+    let signOld = (_: { url: string }) => {};
+    const signed = new Promise<{ url: string }>((resolve) => {
+        signOld = resolve;
+    });
+    files.getDownloadUrl.mockReturnValueOnce(signed);
+    const { container, rerender } = renderWithProviders(<VideoPanel source="old.mp4" />);
+    rerender(<VideoPanel source="new.mp4" />);
+    await vi.waitFor(() => expect(container.querySelector('video')).not.toBeNull());
+    const shown = container.querySelector('video')?.src;
+    await act(async () => signOld({ url: 'https://signed.example/old.mp4' }));
+    expect(container.querySelector('video')?.src).toBe(shown);
 });

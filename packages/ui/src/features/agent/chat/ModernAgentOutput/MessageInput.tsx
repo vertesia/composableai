@@ -204,6 +204,14 @@ export default function MessageInput({
         [activeWorkstreams],
     );
     const activeWorkstreamCount = runningWorkstreams.length || activeTaskCount;
+    const showsTaskCount = runningWorkstreams.length === 0 && activeWorkstreamCount > 0;
+    /** Without tools, the field and its button share one row. */
+    const hasToolbar =
+        hasAttachmentActions ||
+        Boolean(approvalModeSlot) ||
+        Boolean(mcpSlot) ||
+        showsTaskCount ||
+        Boolean(contextWindowUsage);
     const contextUsageLabel = contextWindowUsage
         ? t('agent.contextUsageCompactLabel', { percent: contextWindowUsage.usedPercent })
         : undefined;
@@ -438,8 +446,10 @@ export default function MessageInput({
 
     useEffect(() => {
         void value;
+        // The toolbar changes the width of the field.
+        void hasToolbar;
         adjustTextareaHeight();
-    }, [value, adjustTextareaHeight]);
+    }, [value, hasToolbar, adjustTextareaHeight]);
 
     const handleObjectSelect = (object: ContentObjectItem) => {
         // Create a markdown link with the object title and ID
@@ -473,7 +483,7 @@ export default function MessageInput({
         // biome-ignore lint/a11y/noStaticElementInteractions: drag/drop target only; file selection is also exposed via the upload button.
         <div
             className={cn(
-                'px-3 py-3 shrink-0 transition-all fixed lg:sticky bottom-0 inset-s-0 inset-e-0 lg:inset-s-auto lg:inset-e-auto w-full bg-background/95 backdrop-blur z-10',
+                'px-3 py-3 compact:p-2 shrink-0 transition-all fixed lg:sticky bottom-0 inset-s-0 inset-e-0 lg:inset-s-auto lg:inset-e-auto w-full bg-background/95 backdrop-blur z-10',
                 isDragOver && canDropFiles && 'bg-info/10 border-info',
                 className,
             )}
@@ -508,7 +518,7 @@ export default function MessageInput({
             <ActiveWorkstreamsSummary activeWorkstreams={activeWorkstreams} onSelectWorkstream={onSelectWorkstream} />
 
             {/* Input row */}
-            <div className="mx-auto flex max-w-3xl flex-col gap-2 rounded-2xl border border-border/70 bg-mixer-muted/15 p-2.5 shadow-lg shadow-black/5 has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring">
+            <div className="mx-auto flex max-w-3xl flex-col gap-2 rounded-2xl border border-border/70 bg-mixer-muted/15 p-2.5 shadow-lg shadow-black/5 compact:gap-1 compact:p-2 has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring">
                 {attachmentItems.length > 0 && (
                     <AttachmentPreviewList
                         items={attachmentItems}
@@ -526,7 +536,7 @@ export default function MessageInput({
                         className="gap-1.5"
                     />
                 )}
-                <div className="flex min-w-0 flex-1">
+                <div className={cn('flex', hasToolbar ? 'flex-col gap-2 compact:gap-1' : 'items-end gap-2')}>
                     <Textarea
                         ref={ref}
                         value={value}
@@ -540,210 +550,217 @@ export default function MessageInput({
                         rows={1}
                         style={{ maxHeight: '160px' }}
                         className={cn(
-                            'min-h-[44px] resize-none border-0 bg-transparent px-0 py-0 text-sm leading-6 shadow-none focus-visible:ring-0',
+                            'resize-none border-0 bg-transparent px-0 text-sm leading-6 shadow-none focus-visible:ring-0 compact:leading-5',
+                            hasToolbar
+                                ? 'min-h-[44px] py-0 compact:min-h-10'
+                                : // As high as the button, so that one line is in the middle of it.
+                                  'min-h-9 min-w-0 flex-1 py-1.5 compact:min-h-7 compact:py-1',
                             inputClassName,
                         )}
                     />
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        {hasAttachmentActions && (
-                            <Dropdown
-                                align="left"
-                                trigger={
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="size-8 rounded-full text-muted hover:bg-muted"
-                                        title={t('agent.addAttachment')}
-                                    >
-                                        <PlusIcon className="size-4" />
-                                    </Button>
-                                }
-                            >
-                                {!hideObjectLinking && (
-                                    <MenuItem onClick={() => setIsObjectModalOpen(true)} isDisabled={!isCompleted}>
-                                        <PaperclipIcon className="size-4" />
-                                        {t('agent.linkObject')}
-                                    </MenuItem>
-                                )}
-                                {canUploadFiles && (
-                                    <MenuItem onClick={openFileDialog} isDisabled={uploadLimitReached}>
-                                        <UploadIcon className="size-4" />
-                                        {t('agent.upload')}
-                                    </MenuItem>
-                                )}
-                                {renderDocumentSearch && (
-                                    <MenuItem onClick={() => setIsDocSearchOpen(true)}>
-                                        <FileTextIcon className="size-4" />
-                                        <span>{t('agent.searchDocuments')}</span>
-                                        {selectedDocuments.length > 0 && (
-                                            <span className="ms-auto inline-flex items-center justify-center rounded-full bg-info/20 px-1.5 py-0.5 text-[10px] font-medium text-info">
-                                                {selectedDocuments.length}
+                    <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            {hasAttachmentActions && (
+                                <Dropdown
+                                    align="left"
+                                    trigger={
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="size-8 rounded-full text-muted hover:bg-muted"
+                                            title={t('agent.addAttachment')}
+                                        >
+                                            <PlusIcon className="size-4" />
+                                        </Button>
+                                    }
+                                >
+                                    {!hideObjectLinking && (
+                                        <MenuItem onClick={() => setIsObjectModalOpen(true)} isDisabled={!isCompleted}>
+                                            <PaperclipIcon className="size-4" />
+                                            {t('agent.linkObject')}
+                                        </MenuItem>
+                                    )}
+                                    {canUploadFiles && (
+                                        <MenuItem onClick={openFileDialog} isDisabled={uploadLimitReached}>
+                                            <UploadIcon className="size-4" />
+                                            {t('agent.upload')}
+                                        </MenuItem>
+                                    )}
+                                    {renderDocumentSearch && (
+                                        <MenuItem onClick={() => setIsDocSearchOpen(true)}>
+                                            <FileTextIcon className="size-4" />
+                                            <span>{t('agent.searchDocuments')}</span>
+                                            {selectedDocuments.length > 0 && (
+                                                <span className="ms-auto inline-flex items-center justify-center rounded-full bg-info/20 px-1.5 py-0.5 text-[10px] font-medium text-info">
+                                                    {selectedDocuments.length}
+                                                </span>
+                                            )}
+                                        </MenuItem>
+                                    )}
+                                </Dropdown>
+                            )}
+                            {approvalModeSlot}
+                            {mcpSlot}
+                            {contextWindowUsage && (
+                                <VTooltip
+                                    asChild
+                                    placement="top"
+                                    size="md"
+                                    className="text-foreground shadow-lg"
+                                    description={
+                                        <span className="block max-w-56 text-start text-sm leading-6">
+                                            <span className="block">
+                                                {t('agent.contextRemainingUntilCompact', {
+                                                    percent: contextWindowUsage.remainingPercent,
+                                                })}
                                             </span>
-                                        )}
-                                    </MenuItem>
-                                )}
-                            </Dropdown>
-                        )}
-                        {approvalModeSlot}
-                        {mcpSlot}
-                        {contextWindowUsage && (
-                            <VTooltip
-                                asChild
-                                placement="top"
-                                size="md"
-                                className="text-foreground shadow-lg"
-                                description={
-                                    <span className="block max-w-56 text-start text-sm leading-6">
-                                        <span className="block">
-                                            {t('agent.contextRemainingUntilCompact', {
-                                                percent: contextWindowUsage.remainingPercent,
-                                            })}
-                                        </span>
-                                        {contextTokenUsageLabel && (
-                                            <span className="mt-1 block text-foreground/80">
-                                                {contextTokenUsageLabel}
-                                            </span>
-                                        )}
-                                        {remainingBudget && (
-                                            <span className="mt-2 block border-t border-border pt-2">
-                                                {remainingBudget.remainingUsd !== undefined && (
+                                            {contextTokenUsageLabel && (
+                                                <span className="mt-1 block text-foreground/80">
+                                                    {contextTokenUsageLabel}
+                                                </span>
+                                            )}
+                                            {remainingBudget && (
+                                                <span className="mt-2 block border-t border-border pt-2">
+                                                    {remainingBudget.remainingUsd !== undefined && (
+                                                        <span className="block">
+                                                            {t('agent.runBudgetRemainingUsd', {
+                                                                remaining: formatNumber(
+                                                                    remainingBudget.remainingUsd,
+                                                                    USD_AMOUNT,
+                                                                ),
+                                                                limit: formatNumber(
+                                                                    remainingBudget.limitUsd,
+                                                                    USD_AMOUNT,
+                                                                ),
+                                                            })}
+                                                        </span>
+                                                    )}
                                                     <span className="block">
-                                                        {t('agent.runBudgetRemainingUsd', {
-                                                            remaining: formatNumber(
-                                                                remainingBudget.remainingUsd,
-                                                                USD_AMOUNT,
-                                                            ),
-                                                            limit: formatNumber(remainingBudget.limitUsd, USD_AMOUNT),
-                                                        })}
+                                                        {t(
+                                                            remainingBudget.remainingUsd !== undefined
+                                                                ? 'agent.runBudgetRemainingFallback'
+                                                                : 'agent.runBudgetRemainingTokens',
+                                                            {
+                                                                remaining: formatTokenCountInK(
+                                                                    remainingBudget.remainingTokens,
+                                                                    formatNumber,
+                                                                ),
+                                                                limit: formatTokenCountInK(
+                                                                    remainingBudget.limitTokens,
+                                                                    formatNumber,
+                                                                ),
+                                                            },
+                                                        )}
                                                     </span>
-                                                )}
-                                                <span className="block">
-                                                    {t(
-                                                        remainingBudget.remainingUsd !== undefined
-                                                            ? 'agent.runBudgetRemainingFallback'
-                                                            : 'agent.runBudgetRemainingTokens',
-                                                        {
-                                                            remaining: formatTokenCountInK(
-                                                                remainingBudget.remainingTokens,
-                                                                formatNumber,
-                                                            ),
-                                                            limit: formatTokenCountInK(
-                                                                remainingBudget.limitTokens,
-                                                                formatNumber,
-                                                            ),
-                                                        },
+                                                    {remainingBudget.incomplete && (
+                                                        <span className="block">{t('agent.runBudgetIncomplete')}</span>
                                                     )}
                                                 </span>
-                                                {remainingBudget.incomplete && (
-                                                    <span className="block">{t('agent.runBudgetIncomplete')}</span>
-                                                )}
-                                            </span>
-                                        )}
-                                    </span>
-                                }
-                            >
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className={cn(
-                                        'size-8 rounded-lg text-info hover:bg-muted hover:text-info disabled:opacity-60',
-                                        'focus-visible:ring-2 focus-visible:ring-info/40',
-                                    )}
-                                    aria-label={contextUsageLabel}
-                                    onClick={onCompactContext}
-                                    disabled={!onCompactContext || isCompactingContext}
-                                >
-                                    {isCompactingContext ? (
-                                        <Spinner size="sm" />
-                                    ) : (
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            className={cn(
-                                                'size-8 -rotate-90',
-                                                contextWindowUsage.usedPercent >= 90
-                                                    ? 'text-destructive'
-                                                    : contextWindowUsage.usedPercent >= 70
-                                                      ? 'text-attention'
-                                                      : 'text-info',
                                             )}
-                                            aria-hidden="true"
-                                        >
-                                            <circle
-                                                cx="12"
-                                                cy="12"
-                                                r="9.75"
-                                                fill="none"
-                                                strokeWidth="4.5"
-                                                className="stroke-current text-muted/50"
-                                            />
-                                            <circle
-                                                cx="12"
-                                                cy="12"
-                                                r="9.75"
-                                                fill="none"
-                                                pathLength={100}
-                                                strokeWidth="4.5"
-                                                strokeLinecap="round"
-                                                strokeDasharray={100}
-                                                style={{ strokeDashoffset: 100 - contextWindowUsage.usedPercent }}
-                                                className="stroke-current"
-                                            />
-                                        </svg>
-                                    )}
-                                </Button>
-                            </VTooltip>
-                        )}
-                        {runningWorkstreams.length === 0 && activeWorkstreamCount > 0 && (
-                            <output className="flex min-w-0 flex-wrap items-center gap-1.5" aria-live="polite">
-                                <span className="inline-flex h-8 items-center gap-1 rounded-full px-2 text-xs text-muted">
-                                    <Activity className="size-3 text-attention" />
-                                    {t('agent.activeWorkstreams', { count: activeWorkstreamCount })}
-                                </span>
-                            </output>
+                                        </span>
+                                    }
+                                >
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className={cn(
+                                            'size-8 rounded-lg text-info hover:bg-muted hover:text-info disabled:opacity-60',
+                                            'focus-visible:ring-2 focus-visible:ring-info/40',
+                                        )}
+                                        aria-label={contextUsageLabel}
+                                        onClick={onCompactContext}
+                                        disabled={!onCompactContext || isCompactingContext}
+                                    >
+                                        {isCompactingContext ? (
+                                            <Spinner size="sm" />
+                                        ) : (
+                                            <svg
+                                                viewBox="0 0 24 24"
+                                                className={cn(
+                                                    'size-8 -rotate-90',
+                                                    contextWindowUsage.usedPercent >= 90
+                                                        ? 'text-destructive'
+                                                        : contextWindowUsage.usedPercent >= 70
+                                                          ? 'text-attention'
+                                                          : 'text-info',
+                                                )}
+                                                aria-hidden="true"
+                                            >
+                                                <circle
+                                                    cx="12"
+                                                    cy="12"
+                                                    r="9.75"
+                                                    fill="none"
+                                                    strokeWidth="4.5"
+                                                    className="stroke-current text-muted/50"
+                                                />
+                                                <circle
+                                                    cx="12"
+                                                    cy="12"
+                                                    r="9.75"
+                                                    fill="none"
+                                                    pathLength={100}
+                                                    strokeWidth="4.5"
+                                                    strokeLinecap="round"
+                                                    strokeDasharray={100}
+                                                    style={{ strokeDashoffset: 100 - contextWindowUsage.usedPercent }}
+                                                    className="stroke-current"
+                                                />
+                                            </svg>
+                                        )}
+                                    </Button>
+                                </VTooltip>
+                            )}
+                            {showsTaskCount && (
+                                <output className="flex min-w-0 flex-wrap items-center gap-1.5" aria-live="polite">
+                                    <span className="inline-flex h-8 items-center gap-1 rounded-full px-2 text-xs text-muted">
+                                        <Activity className="size-3 text-attention" />
+                                        {t('agent.activeWorkstreams', { count: activeWorkstreamCount })}
+                                    </span>
+                                </output>
+                            )}
+                        </div>
+                        {/* Show Stop button only when streaming AND no text entered */}
+                        {/* When user types something, show Send button to allow sending a message */}
+                        {isStreaming && onStop && !value.trim() ? (
+                            <Button
+                                onClick={handleStop}
+                                disabled={isStopping}
+                                variant="ghost"
+                                size="icon"
+                                className={cn(
+                                    'size-9 rounded-full border border-border/60 bg-foreground text-background shadow-sm compact:size-7',
+                                    'hover:bg-foreground/90 hover:text-background',
+                                    'disabled:bg-mixer-muted/25 disabled:text-muted disabled:opacity-100',
+                                    '[&_svg]:text-destructive disabled:[&_svg]:text-muted',
+                                )}
+                                title={t('agent.stopTooltip')}
+                            >
+                                {isStopping ? (
+                                    <Spinner size="sm" />
+                                ) : (
+                                    <SquareIcon className="size-3 fill-current stroke-current" />
+                                )}
+                            </Button>
+                        ) : (
+                            <Button
+                                onClick={handleSend}
+                                disabled={disabled || isSending || !value.trim() || hasProcessingFiles}
+                                variant="ghost"
+                                size="icon"
+                                className={cn(
+                                    'size-9 rounded-full border border-border/60 bg-foreground text-background shadow-sm compact:size-7',
+                                    'hover:bg-foreground/90 hover:text-background',
+                                    'disabled:bg-mixer-muted/25 disabled:text-muted disabled:opacity-100',
+                                )}
+                                title={hasProcessingFiles ? t('agent.waitForFiles') : t('agent.sendTooltip')}
+                                aria-label={hasProcessingFiles ? t('agent.waitForFiles') : t('agent.send')}
+                            >
+                                {isSending ? <Spinner size="sm" /> : <ArrowUpIcon className="size-4" />}
+                            </Button>
                         )}
                     </div>
-                    {/* Show Stop button only when streaming AND no text entered */}
-                    {/* When user types something, show Send button to allow sending a message */}
-                    {isStreaming && onStop && !value.trim() ? (
-                        <Button
-                            onClick={handleStop}
-                            disabled={isStopping}
-                            variant="ghost"
-                            size="icon"
-                            className={cn(
-                                'size-9 rounded-full border border-border/60 bg-foreground text-background shadow-sm',
-                                'hover:bg-foreground/90 hover:text-background',
-                                'disabled:bg-mixer-muted/25 disabled:text-muted disabled:opacity-100',
-                                '[&_svg]:text-destructive disabled:[&_svg]:text-muted',
-                            )}
-                            title={t('agent.stopTooltip')}
-                        >
-                            {isStopping ? (
-                                <Spinner size="sm" />
-                            ) : (
-                                <SquareIcon className="size-3 fill-current stroke-current" />
-                            )}
-                        </Button>
-                    ) : (
-                        <Button
-                            onClick={handleSend}
-                            disabled={disabled || isSending || !value.trim() || hasProcessingFiles}
-                            variant="ghost"
-                            size="icon"
-                            className={cn(
-                                'size-9 rounded-full border border-border/60 bg-foreground text-background shadow-sm',
-                                'hover:bg-foreground/90 hover:text-background',
-                                'disabled:bg-mixer-muted/25 disabled:text-muted disabled:opacity-100',
-                            )}
-                            title={hasProcessingFiles ? t('agent.waitForFiles') : t('agent.sendTooltip')}
-                            aria-label={hasProcessingFiles ? t('agent.waitForFiles') : t('agent.send')}
-                        >
-                            {isSending ? <Spinner size="sm" /> : <ArrowUpIcon className="size-4" />}
-                        </Button>
-                    )}
                 </div>
             </div>
 

@@ -79,6 +79,9 @@ packageExtensions:
   "@monaco-editor/react@4.7.0":
     peerDependencies:
       "@types/react": "*"
+  "@videojs/react":
+    peerDependencies:
+      "@types/react": "*"
 
 overrides:
   # GHSA-474x-hrwr-fgx4: bound CPU use when scanning unterminated stop-node tags.
