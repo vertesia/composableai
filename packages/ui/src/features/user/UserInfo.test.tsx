@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n/index.js';
 import { UserInfo, UserName } from './UserInfo';
 
-const { retrieveApiKey, retrieveGroup, retrieveUser, session } = vi.hoisted(() => ({
+const { retrieveApiKey, retrieveGroup, retrieveServiceAccount, retrieveUser, session } = vi.hoisted(() => ({
     session: { isMissing: false },
     retrieveApiKey: vi.fn(),
     retrieveGroup: vi.fn(),
+    retrieveServiceAccount: vi.fn(),
     retrieveUser: vi.fn(),
 }));
 
@@ -22,6 +23,9 @@ vi.mock('@vertesia/ui/session', () => ({
                     groups: {
                         retrieve: retrieveGroup,
                     },
+                },
+                serviceAccounts: {
+                    retrieve: retrieveServiceAccount,
                 },
                 users: {
                     retrieve: retrieveUser,
@@ -72,14 +76,40 @@ describe('UserInfo', () => {
         expect(retrieveUser).toHaveBeenCalledTimes(1);
     });
 
-    it('renders a service account title from a ref that has no nested type', async () => {
+    it('names a service account of the organization, in an avatar and alone', async () => {
+        retrieveServiceAccount.mockResolvedValue({ id: '66b27abd91cf39f93cdc1000', name: 'Nightly worker' });
         render(
             <I18nProvider lng="en">
+                <UserInfo userRef="service_account:66b27abd91cf39f93cdc1000" showTitle />
+                <p>
+                    <UserName userRef="service_account:66b27abd91cf39f93cdc1000" />
+                </p>
+            </I18nProvider>,
+        );
+        expect(await screen.findAllByText('Nightly worker')).toHaveLength(2);
+        expect(retrieveServiceAccount).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for no record of a service of the platform', () => {
+        render(
+            <I18nProvider lng="en">
+                <UserInfo userRef="service_account:workflow-worker" showTitle />
+            </I18nProvider>,
+        );
+        expect(retrieveServiceAccount).not.toHaveBeenCalled();
+    });
+
+    it('shows the ID of a service account that the reader may not open, and asks once', async () => {
+        retrieveServiceAccount.mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403 }));
+        render(
+            <I18nProvider lng="en">
+                <UserInfo userRef="service_account:66b27abd91cf39f93cdc1335" showTitle />
                 <UserInfo userRef="service_account:66b27abd91cf39f93cdc1335" showTitle />
             </I18nProvider>,
         );
 
-        expect(await screen.findByText(/~dc1335/)).toBeDefined();
+        await waitFor(() => expect(retrieveServiceAccount).toHaveBeenCalledTimes(1));
+        expect(await screen.findAllByText(/~dc1335/)).toHaveLength(2);
     });
 
     it('fetches only the user for an agent acting on behalf of a user', async () => {

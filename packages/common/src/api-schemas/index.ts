@@ -50,6 +50,7 @@ export * from './registry.js';
 export * from './run-budget.js';
 export * from './schedules.js';
 export * from './secrets.js';
+export * from './service-accounts.js';
 export * from './sharepoint-onboarding.js';
 export { CreateContentObjectTypePayloadSchema, InteractionExecutionConfigurationSchema } from './store.js';
 export * from './view-execution.js';

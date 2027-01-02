@@ -8732,6 +8732,94 @@ export type UpdateSecretRequest = {
 export type DeleteSecretResponse = {
     ok: boolean;
 };
+export type ServiceAccountAccess = 'run_operator';
+/** The identity of a service that calls the API as itself, with no user signed in. */
+export type ServiceAccount = {
+    name: string;
+    description?: string | undefined;
+    all_projects: boolean;
+    project_ids: string[];
+    access: ServiceAccountAccess;
+    status: 'active' | 'disabled';
+    id: string;
+    account_id: string;
+    created_by: string;
+    updated_by: string;
+    created_at: string;
+    updated_at: string;
+};
+export type ServiceAccountArray = ServiceAccount[];
+export type CreateServiceAccountPayload = {
+    name: string;
+    description?: string | undefined;
+    all_projects?: boolean | undefined;
+    project_ids: string[];
+    access: ServiceAccountAccess;
+};
+export type UpdateServiceAccountPayload = {
+    name: string;
+    description?: string | undefined;
+    all_projects?: boolean | undefined;
+    project_ids: string[];
+    access: ServiceAccountAccess;
+    status: 'active' | 'disabled';
+};
+/** A way for a service account to sign in with the token of its own identity provider. */
+export type ServiceAccountConnection = {
+    name: string;
+    enabled: boolean;
+    jwks_uri?: string | undefined;
+    allowed_audiences: string[];
+    allowed_algorithms: ('RS256' | 'ES256')[];
+    subject_token_type:
+        | 'urn:ietf:params:oauth:token-type:jwt'
+        | 'urn:ietf:params:oauth:token-type:id_token'
+        | 'urn:ietf:params:oauth:token-type:access_token';
+    required_claims?: Record<string, string> | undefined;
+    max_token_ttl_seconds: number;
+    max_subject_token_age_seconds: number;
+    issuer: string;
+    external_id_claim: string;
+    subject: string;
+    id: string;
+    service_account_id: string;
+    created_by: string;
+    updated_by: string;
+    created_at: string;
+    updated_at: string;
+};
+export type ServiceAccountConnectionArray = ServiceAccountConnection[];
+export type CreateServiceAccountConnectionPayload = {
+    name: string;
+    enabled: boolean;
+    jwks_uri?: string | undefined;
+    allowed_audiences: string[];
+    allowed_algorithms: ('RS256' | 'ES256')[];
+    subject_token_type:
+        | 'urn:ietf:params:oauth:token-type:jwt'
+        | 'urn:ietf:params:oauth:token-type:id_token'
+        | 'urn:ietf:params:oauth:token-type:access_token';
+    required_claims?: Record<string, string> | undefined;
+    max_token_ttl_seconds: number;
+    max_subject_token_age_seconds?: number | undefined;
+    issuer: string;
+    external_id_claim: string;
+    subject: string;
+};
+export type UpdateServiceAccountConnectionPayload = {
+    name: string;
+    enabled: boolean;
+    jwks_uri?: string | undefined;
+    allowed_audiences: string[];
+    allowed_algorithms: ('RS256' | 'ES256')[];
+    subject_token_type:
+        | 'urn:ietf:params:oauth:token-type:jwt'
+        | 'urn:ietf:params:oauth:token-type:id_token'
+        | 'urn:ietf:params:oauth:token-type:access_token';
+    required_claims?: Record<string, string> | undefined;
+    max_token_ttl_seconds: number;
+    max_subject_token_age_seconds?: number | undefined;
+};
 export type ManagedSharePointLibrary = {
     id: string;
     tenant_id: string;
@@ -15711,4 +15799,13 @@ export interface ApiComponentTypes {
     OntologySummaryType: OntologySummaryType;
     OntologySummaryClassification: OntologySummaryClassification;
     OntologySummaryResponse: OntologySummaryResponse;
+    ServiceAccountAccess: ServiceAccountAccess;
+    ServiceAccount: ServiceAccount;
+    ServiceAccountArray: ServiceAccountArray;
+    CreateServiceAccountPayload: CreateServiceAccountPayload;
+    UpdateServiceAccountPayload: UpdateServiceAccountPayload;
+    ServiceAccountConnection: ServiceAccountConnection;
+    ServiceAccountConnectionArray: ServiceAccountConnectionArray;
+    CreateServiceAccountConnectionPayload: CreateServiceAccountConnectionPayload;
+    UpdateServiceAccountConnectionPayload: UpdateServiceAccountConnectionPayload;
 }
