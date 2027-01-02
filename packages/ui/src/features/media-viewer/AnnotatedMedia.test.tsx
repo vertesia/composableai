@@ -81,7 +81,7 @@ async function setup(given: Partial<PdfAnnotations> = {}) {
         video.currentTime = time;
         fireEvent.timeUpdate(video);
     };
-    act(() => seek(0));
+    await act(async () => seek(0));
     const show = (object: ContentObject) => rerender(draw(annotations, object));
     return { user: userEvent.setup(), annotations, video, seek, show, setDuration };
 }
@@ -96,7 +96,7 @@ async function write(user: ReturnType<typeof userEvent.setup>, name: string, tex
 
 it('comments on the moment that is shown, or on a part', async () => {
     const { user, annotations, video, seek } = await setup();
-    act(() => seek(3.45678));
+    await act(async () => seek(3.45678));
     await user.click(button('Comment at 0:03'));
     expect(video.pause).toHaveBeenCalled();
     expect(field('Start').value).toBe('0:03.457');
@@ -113,7 +113,7 @@ it('comments on the moment that is shown, or on a part', async () => {
     await write(user, 'Start', '0:13');
     expect(screen.getByText('The recording lasts only 0:12')).toBeTruthy();
     await write(user, 'Start', '0:03.457');
-    act(() => seek(5));
+    await act(async () => seek(5));
     await user.click(button('Use the current time: End'));
     expect(field('End').value).toBe('0:05');
     await user.click(button('Save'));
@@ -139,15 +139,17 @@ it('keeps what is being written when a copy of the video for the browser is read
 });
 
 it('goes to a comment from the line of time, and changes only what the user changes', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200);
     const { user, annotations, video } = await setup();
     const line = screen.getByRole('group', { name: 'Comments on the line of time' });
     expect(
         within(line)
             .getAllByRole('button')
-            .map((marker) => [marker.getAttribute('aria-label'), Number.parseFloat(marker.style.left).toFixed(1)]),
+            .map((marker) => [marker.getAttribute('aria-label'), marker.style.left, marker.style.width]),
     ).toEqual([
-        ['Comment · 0:02.5: Who is this?', '20.8'],
-        ['Comment · \u20660:06.1\u00a0–\u2060\u00a00:09\u2069: Too fast', '51.0'],
+        // A moment is in the middle of its button.
+        ['Comment · 0:02.5: Who is this?', '238px', '24px'],
+        ['Comment · \u20660:06.1\u00a0–\u2060\u00a00:09\u2069: Too fast', '612.3px', '287.7px'],
     ]);
     await user.click(within(line).getAllByRole('button')[1]);
     expect(video.pause).toHaveBeenCalled();
@@ -169,7 +171,7 @@ it('does not go to the time of a comment on an earlier file', async () => {
     expect(video.currentTime).toBe(0);
 });
 
-it('draws on the picture that is shown, and shows it only while the player is stopped there', async () => {
+it('draws on the picture that is shown, and shows it while that one is, also during playback', async () => {
     let tell: VideoFrameRequestCallback | undefined;
     Object.assign(HTMLVideoElement.prototype, {
         requestVideoFrameCallback: (callback: VideoFrameRequestCallback) => {
@@ -188,7 +190,7 @@ it('draws on the picture that is shown, and shows it only while the player is st
     const { user, annotations, video, show } = await setup();
     const stopped = (isStopped: boolean) => {
         Object.defineProperty(video, 'paused', { value: isStopped, configurable: true });
-        fireEvent(video, new Event(isStopped ? 'seeked' : 'play'));
+        for (const name of isStopped ? ['seeking', 'seeked'] : ['play']) fireEvent(video, new Event(name));
     };
     // The picture started a little before the time of the player. Its time is rounded up, so as not to be the one before.
     video.currentTime = 3.05;
@@ -226,15 +228,39 @@ it('draws on the picture that is shown, and shows it only while the player is st
     annotations.items = [{ ...common, ...drawing, id: 'drawn' }];
     show({ ...video1 });
     const drawn = () => layer.querySelectorAll('svg rect').length > 0;
+    // Two seconds, so that it is seen.
     for (const [time, isStopped, isSeen] of [
+        [3, true, false],
         [3.0342, true, true],
-        [3.0342, false, false],
-        [3.1, true, false],
+        [5, true, true],
+        [5.04, true, false],
     ] as const) {
         video.currentTime = time;
         act(() => stopped(isStopped));
         expect(drawn()).toBe(isSeen);
     }
+
+    // It comes and goes while the video plays, with the pictures.
+    video.currentTime = 2;
+    act(() => stopped(true));
+    act(() => stopped(false));
+    for (const [mediaTime, isSeen] of [
+        [2.9, false],
+        [3.04, true],
+        [4.9, true],
+        [5.1, false],
+    ] as const) {
+        video.currentTime = mediaTime;
+        act(() => tell?.(0, { mediaTime } as VideoFrameCallbackMetadata));
+        expect(drawn()).toBe(isSeen);
+    }
+
+    // Paused while its last picture is shown, it stays: its handle may be what paused the player.
+    act(() => tell?.(0, { mediaTime: 5 } as VideoFrameCallbackMetadata));
+    video.currentTime = 5.04;
+    Object.defineProperty(video, 'paused', { value: true, configurable: true });
+    fireEvent.pause(video);
+    expect(drawn()).toBe(true);
 
     // On the same picture, a tool keeps its time.
     video.currentTime = 3.0342;
@@ -257,6 +283,17 @@ it('draws on the picture that is shown, and shows it only while the player is st
     fireEvent.emptied(video);
     expect(screen.queryByRole('application')).toBeNull();
     expect(drawn()).toBe(false);
+});
+
+it('tells that the file cannot be played', async () => {
+    // jsdom has no errors of media: the player looks for them when it starts.
+    Object.defineProperty(HTMLMediaElement.prototype, 'error', { value: null, configurable: true });
+    const { video } = await setup();
+    expect(screen.queryByRole('alert')).toBeNull();
+    Object.defineProperty(video, 'error', { value: { code: 4, message: 'Not supported' }, configurable: true });
+    await act(async () => void fireEvent.error(video));
+    expect(screen.getByRole('alert').textContent).toBe('Failed to load video');
+    Reflect.deleteProperty(HTMLMediaElement.prototype, 'error');
 });
 
 it('shows what is drawn on the first picture once that one is there, and not on a poster', async () => {
@@ -286,7 +323,7 @@ it('checks a start once it is known how long the recording is, and takes the one
     act(() => setDuration(10.1236));
     expect(screen.getByText('The recording lasts only 0:10.124')).toBeTruthy();
     expect(button('Save')).toHaveProperty('disabled', true);
-    act(() => seek(10.1236));
+    await act(async () => seek(10.1236));
     await user.click(button('Use the current time: Start'));
     expect(field('Start').value).toBe('0:10.124');
     expect(button('Save')).toHaveProperty('disabled', false);

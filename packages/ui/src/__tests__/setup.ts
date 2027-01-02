@@ -85,6 +85,23 @@ if (typeof globalThis.IntersectionObserver === 'undefined') {
         IntersectionObserverPolyfill;
 }
 
+// jsdom's players have lists of tracks that tell of no change: the player listens to them.
+if (typeof HTMLMediaElement !== 'undefined') {
+    for (const name of ['textTracks', 'audioTracks']) {
+        const lists = new WeakMap<HTMLMediaElement, EventTarget>();
+        Object.defineProperty(HTMLMediaElement.prototype, name, {
+            configurable: true,
+            get(this: HTMLMediaElement) {
+                const list =
+                    lists.get(this) ??
+                    Object.assign(new EventTarget(), { length: 0, [Symbol.iterator]: [][Symbol.iterator] });
+                lists.set(this, list);
+                return list;
+            },
+        });
+    }
+}
+
 // Chart and Mermaid modules probe canvas support during import. jsdom's default
 // implementation only logs a noisy "not implemented" error, so return the same
 // unsupported value without polluting otherwise successful UI test output.

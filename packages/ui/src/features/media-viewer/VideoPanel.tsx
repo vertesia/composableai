@@ -2,10 +2,13 @@ import { ContentNature, type ContentObject, POSTER_RENDITION_NAME, type VideoMet
 import { cn, Spinner } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
+import { Video } from '@videojs/react/video';
 import { useEffect, useRef, useState } from 'react';
 import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
 import { AnnotatedMedia, type MediaAnnotationProps } from './AnnotatedMedia.js';
+import { downloadMedia } from './downloadMedia.js';
 import { WEB_SUPPORTED_VIDEO_FORMATS } from './formats.js';
+import { PlayerFrame } from './PlayerFrame.js';
 import { useCaptionTracks, type VideoCaptions } from './useCaptionTracks.js';
 import { useStableMediaObject } from './useStableMediaObject.js';
 
@@ -174,21 +177,34 @@ export function VideoPanel({
 
     const isAnnotated = annotations !== undefined || headerContainer !== undefined;
     const player = (
-        // biome-ignore lint/a11y/useMediaCaption: a video without captions or a transcript has no track to show
-        <video
+        <Video
             ref={playerRef}
             src={videoUrl}
             poster={posterUrl}
-            controls
-            className={cn('w-full h-full object-contain', !isAnnotated && className)}
+            // Or a phone would show it alone on its screen, with the controls of its browser.
+            playsInline
+            className="size-full object-contain"
+            fallback={t('media.videoNotSupported')}
         >
             {captionTracks.map((track) => (
                 <track key={track.src} kind="captions" src={track.src} srcLang={track.language} label={track.label} />
             ))}
-            {t('media.videoNotSupported')}
-        </video>
+        </Video>
     );
-    if (!isAnnotated) return player;
+    if (!isAnnotated)
+        return (
+            <PlayerFrame
+                playerRef={playerRef}
+                isVideo
+                // The page of an object has its download, which it can refuse, and so does who gives an address.
+                onDownload={
+                    source && !url && !givenObject ? () => downloadMedia(client.files, source, videoUrl) : undefined
+                }
+                className={cn('size-full', className)}
+            >
+                {player}
+            </PlayerFrame>
+        );
     return (
         <AnnotatedMedia
             annotations={annotations}
