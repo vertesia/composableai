@@ -29,20 +29,19 @@ if (!metafilePath || packageDirs.length === 0) {
 
 const metafile = JSON.parse(readFileSync(metafilePath, 'utf8'));
 const packages = collectThirdPartyLicenses(resolveMetafileInputs(metafile.inputs, process.cwd()));
-// The WebKit commit each supported Bun release builds JavaScriptCore from.
-const WEBKIT_COMMITS = { '1.5.0': '98ba5155977261a0fdb17431816ab17b7fff031b' };
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
-const expectedBun = read('../.bun-version').trim();
+// The Bun release that the files in licenses/ describe, and the WebKit commit it builds JavaScriptCore from.
+const bunRuntime = JSON.parse(read('../licenses/bun-runtime.json'));
 const bunVersion = execFileSync('bun', ['--version'], { encoding: 'utf8' }).trim();
-if (bunVersion !== expectedBun || !WEBKIT_COMMITS[bunVersion]) {
+if (bunVersion !== bunRuntime.version) {
     console.error(
-        `Bun ${bunVersion} is installed, but the notices describe Bun ${expectedBun} (packages/cli/.bun-version). ` +
-            'Build with that version, or update .bun-version, licenses/BUN-LICENSE.txt and WEBKIT_COMMITS together.',
+        `Bun ${bunVersion} is installed, but the notices describe Bun ${bunRuntime.version}. ` +
+            'Build with that version, or update .bun-version, licenses/BUN-LICENSE.txt and licenses/bun-runtime.json together.',
     );
     process.exit(1);
 }
-const webkitCommit = WEBKIT_COMMITS[bunVersion];
+const webkitCommit = bunRuntime.webkit_commit;
 const bunSection = [
     '-'.repeat(80),
     `Bun ${bunVersion} (https://bun.sh)`,
