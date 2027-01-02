@@ -16,14 +16,16 @@ const session = vi.hoisted(() => {
 });
 vi.mock('@vertesia/ui/session', () => ({ useUserSession: () => session }));
 
-const shown = vi.hoisted<Partial<PdfAnnotations> & { headerContainer?: HTMLElement | null }>(() => ({}));
+const shown = vi.hoisted<Partial<PdfAnnotations> & { headerContainer?: HTMLElement | null; source?: string }>(
+    () => ({}),
+);
 vi.mock('@vertesia/ui/router', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@vertesia/ui/router')>()),
     useNavigate: () => vi.fn(),
 }));
 vi.mock('../../../pdf-viewer/SimplePdfViewer.js', () => ({
-    SimplePdfViewer: ({ annotations, headerContainer }: Parameters<typeof SimplePdfViewer>[0]) => {
-        Object.assign(shown, annotations, { headerContainer });
+    SimplePdfViewer: ({ annotations, headerContainer, source }: Parameters<typeof SimplePdfViewer>[0]) => {
+        Object.assign(shown, { items: undefined }, annotations, { headerContainer, source });
         return <div>The document</div>;
     },
 }));
@@ -100,6 +102,49 @@ it('shows what the host has in place of the file, and nothing that gives the fil
     expect(screen.getByText('Page 3, marked')).toBeTruthy();
     expect(screen.queryByText('The document')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Side by side view' })).toBeNull();
+});
+
+it('shows the PDF of an Office document that the annotations are on, and no annotations on another one', async () => {
+    const rendition = (source: string) => ({ name: 'PDF', content: { source } });
+    const object = {
+        id: 'd2',
+        name: 'Letter',
+        status: ContentObjectStatus.completed,
+        properties: {},
+        metadata: {
+            type: 'document',
+            renditions: [rendition('gs://bucket/old.pdf'), rendition('gs://bucket/new.pdf')],
+        },
+        content: {
+            type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            source: 'gs://bucket/letter.docx',
+        },
+        text: 'Dear reader',
+    } as unknown as ContentObject;
+    const annotations = (given: Partial<PdfAnnotations>): PdfAnnotations => ({
+        items: [],
+        canAdd: true,
+        onCreate: vi.fn(),
+        onChange: vi.fn(),
+        onDelete: vi.fn(),
+        ...given,
+    });
+    const overview = (pdfAnnotations?: PdfAnnotations) => (
+        <ToastProvider>
+            <ContentOverview
+                object={object}
+                showProperties={false}
+                focusedLocation={{ type: 'page', number: 1 }}
+                pdfAnnotations={pdfAnnotations}
+            />
+        </ToastProvider>
+    );
+    const { rerender } = renderWithProviders(overview(annotations({})));
+    await screen.findByText('The document');
+    expect(shown).toMatchObject({ source: 'gs://bucket/old.pdf', items: undefined });
+
+    rerender(overview(annotations({ madePdf: { source: 'gs://bucket/new.pdf', etag: 'p1' } })));
+    expect(shown).toMatchObject({ source: 'gs://bucket/new.pdf', items: [], canAdd: true });
 });
 
 it('has no PDF of an Office document for a reader who may not have its file', async () => {

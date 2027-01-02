@@ -50,6 +50,22 @@ describe('useOfficePdfConversion', () => {
         expect(result.current.error).toBeUndefined();
         expect(result.current.isConverting).toBe(false);
     });
+
+    it('tells the host that the PDF is made, and shows it once the host is ready', async () => {
+        getRendition.mockResolvedValue({ status: 'found', renditions: ['https://example.test/doc.pdf'] });
+        let ready = () => {};
+        const onMade = vi.fn(() => new Promise<void>((resolve) => (ready = resolve)));
+        const { result } = renderHook(() => useOfficePdfConversion('obj-1', true, onMade));
+        act(() => result.current.triggerConversion());
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(0);
+        });
+        expect(onMade).toHaveBeenCalledOnce();
+        expect(result.current.pdfUrl).toBeUndefined();
+        await act(async () => ready());
+        expect(result.current.pdfUrl).toBe('https://example.test/doc.pdf');
+        expect(result.current.isConverting).toBe(false);
+    });
 });
 
 describe('usePdfProcessingStatus', () => {

@@ -280,6 +280,11 @@ export interface PdfRedactions {
  */
 export interface PdfAnnotations {
     items: PdfAnnotation[];
+    /**
+     * For a document that is not a PDF itself, such as a Word file: the PDF made from it that they are on. The viewer shows
+     * this one with them.
+     */
+    madePdf?: { source: string; etag?: string };
     /** Lets the user show and hide the annotations with their tools. Without it, they are always there. */
     visibility?: { isShown: boolean; onChange: (isShown: boolean) => void };
     /** Whether the user can add one. */
